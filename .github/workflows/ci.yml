@@ -18,7 +18,7 @@ jobs:
       - run: ../scripts/privacy-check.sh
       - run: BASE=origin/${{ github.base_ref || 'main' }} node ../scripts/check-features.mjs
       - run: BASE=origin/${{ github.base_ref || 'main' }} ../scripts/check-fix-commits.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
