@@ -28,6 +28,7 @@ try {
   await page.getByText('Get started').click(); await page.getByText("Yes, I'm 18 or older").click();
   await page.getByLabel('Passphrase', { exact: true }).fill('correct horse battery'); await page.getByLabel('Type it again').fill('correct horse battery');
   await page.getByText('Continue').click(); await page.getByText('Not right now').click(); await page.getByText('Continue').click();
+  await page.getByText('Google Gemini (free, for trying only)').click();
   await page.getByLabel('Your key').fill('AIza' + 'x'.repeat(35)); await page.getByText('Check my key').click();
   await page.getByText('Continue').click(); await page.getByText('Start', { exact: true }).click();
 

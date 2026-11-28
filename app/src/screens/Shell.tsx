@@ -4,6 +4,7 @@ import type { People, Profile, Settings } from '../lib/types';
 import type { Vault } from '../lib/store';
 import { SettingsView } from './SettingsView';
 import { Talk } from './Talk';
+import { isReady } from '../lib/providers';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
 const NAV: [View, string][] = [['talk', 'Talk'], ['board', 'Board'], ['chapters', 'Chapters'], ['feel', 'Feel better'], ['therapy', 'Therapy'], ['settings', 'Settings']];
@@ -35,7 +36,7 @@ export function Shell(props: RealProps | DemoProps) {
       <div className="right">
         {demo && <div className="banner"><span>This is a sample. Add your key to start yours.</span>
           <button onClick={(props as DemoProps).onExit}>Leave the sample</button></div>}
-        {real && !real.settings.apiKey && <div className="banner"><span>Void needs your AI key before it can talk.</span><button onClick={() => setView('settings')}>Add my key</button></div>}
+        {real && !isReady(real.settings.provider, real.settings.apiKey) && <div className="banner"><span>Void needs your AI key before it can talk.</span><button onClick={() => setView('settings')}>Add my key</button></div>}
         {needsBackup && <div className="banner"><span>It's been a week. Save a backup so a cleared browser can't take your story.</span>
           <button onClick={() => setView('settings')}>Save a backup</button><button className="link" onClick={() => setHideBackup(true)}>Not now</button></div>}
         <main className="main"><div className={`inner fade ${view === 'talk' ? 'wide-inner' : ''}`} key={view}>

@@ -4,7 +4,8 @@ import type { People, Person, Profile, Settings } from '../lib/types';
 import { DEFAULT_SAFE_MESSAGE, DEFAULT_THERAPIST_MESSAGE } from '../lib/people';
 import { usageThisMonth } from '../lib/usage';
 import { backupFileName, deleteEverything, makeBackup, type Vault } from '../lib/store';
-import { PROVIDERS, checkKey, maskKey, type ProviderId } from '../lib/providers';
+import { PROVIDERS, checkKey, isReady, maskKey, type ProviderId } from '../lib/providers';
+import { ProviderHelp } from './ProviderHelp';
 import { applyPrefs, readPref, writePref } from '../lib/prefs';
 
 interface Props { vault: Vault; profile: Profile; settings: Settings; people: People; onPeople: (p: People) => void; onSettings: (s: Settings) => void; onWiped: () => void }
@@ -27,24 +28,24 @@ export function SettingsView({ vault, settings, people, onPeople, onSettings, on
 }
 
 function KeySection({ settings, save }: { settings: Settings; save: (s: Settings) => Promise<void> }) {
-  const [editing, setEditing] = useState(!settings.apiKey);
+  const [editing, setEditing] = useState(!isReady(settings.provider, settings.apiKey));
   const [provider, setProvider] = useState<ProviderId>(settings.provider);
   const [key, setKey] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [good, setGood] = useState(false);
   async function check() {
     setBusy(true); setMsg(''); const r = await checkKey(provider, key); setBusy(false);
-    if (r.ok) { await save({ ...settings, provider, apiKey: key.trim() }); setGood(true); setMsg('Your key works and is saved.'); setEditing(false); setKey(''); }
+    if (r.ok) { await save({ ...settings, provider, apiKey: PROVIDERS[provider].needsKey ? key.trim() : '' }); setGood(true); setMsg(PROVIDERS[provider].needsKey ? 'Your key works and is saved.' : 'Ollama is ready and saved.'); setEditing(false); setKey(''); }
     else { setGood(false); setMsg(r.message); }
   }
-  return <section><h2>Your AI key</h2>
-    {!editing ? <div className="row spread"><span>{PROVIDERS[settings.provider].name}: <code>{maskKey(settings.apiKey)}</code></span><button onClick={() => { setEditing(true); setMsg(''); }}>Change</button></div>
+  return <section><h2>Your AI</h2>
+    {!editing ? <div className="row spread"><span>{PROVIDERS[settings.provider].name}{PROVIDERS[settings.provider].needsKey && <>: <code>{maskKey(settings.apiKey)}</code></>}</span><button onClick={() => { setEditing(true); setMsg(''); }}>Change</button></div>
       : <div className="stack">
         <select aria-label="Provider" value={provider} onChange={(e) => setProvider(e.target.value as ProviderId)}>
           {Object.values(PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        <div className="small"><a href={PROVIDERS[provider].keyUrl} target="_blank" rel="noreferrer noopener">Open {PROVIDERS[provider].name}'s key page</a>. {PROVIDERS[provider].hint}.</div>
-        {provider === 'gemini' && <div className="notice small">On Google's free plan, Google may use what you write to improve its products. For more privacy, turn on billing in Google AI Studio, or use an OpenAI key.</div>}
-        <input type="password" aria-label="Your key" placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />
-        <div className="row"><button className="primary" disabled={!key.trim() || busy} onClick={check}>{busy ? 'Checking…' : 'Check and save'}</button>
-          {settings.apiKey && <button className="link" onClick={() => { setEditing(false); setMsg(''); }}>Cancel</button>}</div>
+        <div className="small muted">{PROVIDERS[provider].blurb}</div>
+        <ProviderHelp provider={provider} />
+        {PROVIDERS[provider].needsKey && <input type="password" aria-label="Your key" placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />}
+        <div className="row"><button className="primary" disabled={(PROVIDERS[provider].needsKey && !key.trim()) || busy} onClick={check}>{busy ? 'Checking…' : 'Check and save'}</button>
+          {isReady(settings.provider, settings.apiKey) && <button className="link" onClick={() => { setEditing(false); setMsg(''); }}>Cancel</button>}</div>
       </div>}
     <div className={`small ${good ? 'ok' : 'err'}`} aria-live="polite">{msg}</div></section>;
 }
@@ -85,10 +86,10 @@ function LookSection() {
 function PrivacySection() {
   return <section><h2>What leaves my device?</h2>
     <ul className="small">
-      <li>Your words and voice notes go straight from this computer to your AI provider, using your key. Nowhere else.</li>
+      <li>Your words and voice notes go straight from this computer to your AI provider, using your key. Nowhere else. With Ollama they never leave this computer.</li>
       <li>Nothing goes to the people who built Void. There is no Void server, no account, no tracking and no analytics.</li>
       <li>Everything saved here is scrambled with your passphrase. We can't read it, and we can't reset the passphrase.</li>
-      <li>Your provider has its own rules about what it keeps. On Google's free plan, Google may use your text to improve its products.</li>
+      <li>Your provider has its own rules. On paid plans of OpenAI, Claude and Google your text is not used for training, but it can be logged for up to about 30 days to catch abuse. On Google's free plan, Google may use and read your text.</li>
     </ul></section>;
 }
 

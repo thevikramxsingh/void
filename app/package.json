@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "eval:real": "vitest run --config vitest.eval.config.ts",
     "e2e": "npm run build && node e2e/walk.mjs"
   },
   "dependencies": {

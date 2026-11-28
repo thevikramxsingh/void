@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { PROVIDERS, checkKey, type ProviderId } from '../lib/providers';
+import { ProviderHelp } from './ProviderHelp';
 import { passphraseStrength } from '../lib/passphrase';
 import { BadBackupFile, WrongPassphrase, parseBackup, restoreBackup, createVault, type Vault } from '../lib/store';
 import type { Profile, Settings, TherapyStatus } from '../lib/types';
@@ -12,7 +13,7 @@ export function Welcome({ onDone, onDemo, startAt = 'intro' }: { onDone: (v: Vau
   const [adult, setAdult] = useState(false);
   const [pass, setPass] = useState(''); const [pass2, setPass2] = useState('');
   const [therapy, setTherapy] = useState<TherapyStatus | null>(null);
-  const [provider, setProvider] = useState<ProviderId>('gemini');
+  const [provider, setProvider] = useState<ProviderId>('ollama');
   const [apiKey, setApiKey] = useState(''); const [keyOk, setKeyOk] = useState(false);
   const [keyMsg, setKeyMsg] = useState(''); const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
@@ -34,7 +35,7 @@ export function Welcome({ onDone, onDemo, startAt = 'intro' }: { onDone: (v: Vau
     setChecking(true); setKeyMsg('');
     const r = await checkKey(provider, apiKey);
     setChecking(false);
-    if (r.ok) { setKeyOk(true); setKeyMsg('Your key works.'); } else { setKeyOk(false); setKeyMsg(r.message); }
+    if (r.ok) { setKeyOk(true); setKeyMsg(PROVIDERS[provider].needsKey ? 'Your key works.' : 'Ollama is ready.'); } else { setKeyOk(false); setKeyMsg(r.message); }
   }
 
   const strength = passphraseStrength(pass);
@@ -92,21 +93,16 @@ export function Welcome({ onDone, onDemo, startAt = 'intro' }: { onDone: (v: Vau
 
       {step === 'key' && <>
         <h1>Connect your AI.</h1>
-        <p>Void talks through an AI account that belongs to you. Your key goes only to that provider, from this computer.</p>
-        <div className="row">{(Object.values(PROVIDERS)).map((p) =>
-          <button key={p.id} className="choice" style={{ flex: 1 }} aria-pressed={provider === p.id} onClick={() => { setProvider(p.id); setKeyOk(false); setKeyMsg(''); }}>
-            {p.name}{p.id === 'gemini' ? ' (recommended)' : ''}<div className="small muted">{p.blurb}</div></button>)}</div>
-        <ol className="steps">
-          <li><a href={PROVIDERS[provider].keyUrl} target="_blank" rel="noreferrer noopener">Open {PROVIDERS[provider].name}'s key page</a> in a new tab.</li>
-          <li>Sign in, then press the button that creates a new key.</li>
-          <li>Copy the key and paste it below. {PROVIDERS[provider].hint}.</li>
-        </ol>
-        {provider === 'gemini' && <div className="notice small">On Google's free plan, Google may use what you write to improve its products. For more privacy, turn on billing in Google AI Studio, or use an OpenAI key.</div>}
-        <input type="password" aria-label="Your key" placeholder="Paste your key" value={apiKey} onChange={(e) => { setApiKey(e.target.value); setKeyOk(false); setKeyMsg(''); }} autoComplete="off" spellCheck={false} />
+        <p>Void needs an AI to talk with. Pick one. You can change it later in Settings.</p>
+        <div className="stack">{(Object.values(PROVIDERS)).map((p) =>
+          <button key={p.id} className="choice" aria-pressed={provider === p.id} onClick={() => { setProvider(p.id); setKeyOk(false); setKeyMsg(''); }}>
+            {p.name}<div className="small muted">{p.blurb}</div></button>)}</div>
+        <ProviderHelp provider={provider} />
+        {PROVIDERS[provider].needsKey && <input type="password" aria-label="Your key" placeholder="Paste your key" value={apiKey} onChange={(e) => { setApiKey(e.target.value); setKeyOk(false); setKeyMsg(''); }} autoComplete="off" spellCheck={false} />}
         <div className={`small ${keyOk ? 'ok' : 'err'}`} aria-live="polite">{keyMsg}</div>
         {keyOk
           ? <button className="primary wide" onClick={() => setStep('promise')}>Continue</button>
-          : <button className="primary wide" disabled={!apiKey.trim() || checking} onClick={runCheck}>{checking ? 'Checking…' : 'Check my key'}</button>}
+          : <button className="primary wide" disabled={(PROVIDERS[provider].needsKey && !apiKey.trim()) || checking} onClick={runCheck}>{checking ? 'Checking…' : PROVIDERS[provider].needsKey ? 'Check my key' : 'Check Ollama'}</button>}
         <button className="wide" onClick={() => { setApiKey(''); setKeyOk(false); setStep('promise'); }}>I'll do this later</button>
         {back('therapy')}
       </>}
