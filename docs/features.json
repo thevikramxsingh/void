@@ -117,7 +117,10 @@
       "milestone": "M4",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/brief.test.ts",
+        "match": "each version stands alone, edited sections are kept on regenerate, and untouched ones are rewritten"
+      }
     },
     {
       "id": "F12",

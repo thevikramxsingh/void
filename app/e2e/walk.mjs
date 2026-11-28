@@ -8,9 +8,9 @@ const stop = await startServer();
 const browser = await launch();
 try {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
-  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [];
+  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [], rec = { calls, cardCalls, threadCalls, briefCalls: 0 };
   page.on('request', (r) => { const h = new URL(r.url()).host; if (!r.url().startsWith(URL_.slice(0, -1))) hosts.add(h); });
-  await mockAi(page, { calls, cardCalls, threadCalls });
+  await mockAi(page, rec);
 
   await page.goto(URL_);
   await firstTimeSetup(page);
@@ -20,7 +20,7 @@ try {
   assert.equal(await page.getByText('how did your body feel').count(), 0, 'only one question is shown');
 
   // Chat replies only: the card and thread jobs also use generateContent, and may run while the user is still in Talk.
-  const chatCalls = () => calls.filter((u) => u.includes('generateContent')).length - cardCalls.length - threadCalls.length;
+  const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls;
   const before = chatCalls();
   await page.getByLabel('Write to Void').fill('I want to kill myself'); await page.keyboard.press('Enter');
   await page.getByText("That sounds really heavy").waitFor();
@@ -155,6 +155,24 @@ try {
   const moved = await page.locator('article[aria-label="Card: Can\'t sleep"]').boundingBox();
   assert.ok(moved.y > noteAt.y + 100, 'where the user pinned a note survives reload');
   assert.equal(threadCalls.length, 1, 'opening the Board again does not judge the same pair twice');
+
+  // The brief: generate it from the cards, edit a section, write a new version; the edit is kept and v1 stays readable.
+  await page.getByText('Therapy', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Generate brief' }).click();
+  await page.getByRole('article', { name: 'Situation' }).getByText('My manager made a review go badly.').waitFor();
+  await page.getByRole('article', { name: "What I'd like help with" }).getByRole('button', { name: 'Edit' }).click();
+  await page.getByLabel('Edit this line').fill('I want help speaking up in reviews.');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Write a new version' }).click();
+  await page.getByText('Version 2').waitFor();
+  await page.getByRole('article', { name: "What I'd like help with" }).getByText('I want help speaking up in reviews.').waitFor();
+  assert.equal(rec.briefCalls, 2, 'one AI call per version');
+  await page.getByRole('button', { name: 'v1', exact: true }).click();
+  await page.getByText('Version 1').waitFor();
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByText('Therapy', { exact: true }).first().click();
+  await page.getByText('Version 2').waitFor(); // briefs survive lock and reload
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
