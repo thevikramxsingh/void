@@ -23,25 +23,28 @@ try {
   await firstTimeSetup(page);
   const say = async (text) => {
     await page.getByLabel('Write to Void').fill(text);
+    const before = await taps();
     await page.keyboard.press('Enter');
     await page.getByText('Which part of that review is still with you?', { exact: true }).last().waitFor();
-    return taps(); // the Enter that sends is the writing itself, so it is not part of any goal
+    return { before, after: await taps() }; // the Enter that sends is the writing itself, so it is not part of any goal
   };
   const cardVisible = () => page.locator('article[aria-label^="Card:"]').first().waitFor();
 
   // The user's story: talk, then look for what Void made, with no instructions. A person looks at the Board.
-  const t0 = await say(MEERA.first);
+  const first = await say(MEERA.first);
   await shot('talk');
   await page.getByText('Board', { exact: true }).first().click();
   await cardVisible();
-  const firstCard = (await taps()) - t0;
+  const firstCard = (await taps()) - first.after;
+  const afterCard = await taps();
   await shot('first-card');
 
   await page.getByText('Talk', { exact: true }).first().click();
-  const t2 = await say(MEERA.second);
+  const second = await say(MEERA.second);
   await page.getByText('Board', { exact: true }).first().click();
   await page.getByRole('button', { name: `Thread: ${MEERA.thread}` }).waitFor();
-  const firstThread = (await taps()) - t2;
+  // Every tap from seeing the first card to seeing the thread counts, including the way back to Talk. Only the sending Enter does not.
+  const firstThread = ((await taps()) - second.after) + (second.before - afterCard);
   await shot('first-thread');
   for (const title of MEERA.cards) await page.locator(`article[aria-label="Card: ${title}"]`).waitFor();
 

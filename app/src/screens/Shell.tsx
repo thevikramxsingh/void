@@ -44,7 +44,7 @@ export function Shell(props: RealProps | DemoProps) {
         <main className="main"><div className={`inner fade ${view === 'talk' ? 'wide-inner' : view === 'board' && !demo ? 'board-inner' : ''}`} key={view}>
           {view === 'settings'
             ? (real ? <SettingsView {...real} people={people} onPeople={setPeople} /> : <Sample title="Settings" body="Your key, lock, backup and delete options live here. They're switched off in the sample so nothing real can be changed." />)
-            : demo ? <DemoView view={view} /> : <RealView view={view} real={real!} people={people} goSettings={() => setView('settings')} focus={focus}
+            : demo ? <DemoView view={view} /> : <RealView view={view} real={real!} people={people} onPeople={setPeople} goSettings={() => setView('settings')} focus={focus}
               openMessage={(id) => { setFocus(id); setView('talk'); }} />}
         </div></main>
       </div>
@@ -61,8 +61,8 @@ const COMING: Record<string, string> = {
   therapy: 'Your brief, therapists, sessions and records will live here.',
 };
 
-function RealView({ view, real, people, goSettings, focus, openMessage }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; goSettings: () => void; focus: string | null; openMessage: (id: string) => void }) {
-  if (view === 'talk') return <Talk vault={real.vault} settings={real.settings} profile={real.profile} people={people} goSettings={goSettings} onSettings={real.onSettings} focus={focus} />;
+function RealView({ view, real, people, onPeople, goSettings, focus, openMessage }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; onPeople: (p: People) => void; goSettings: () => void; focus: string | null; openMessage: (id: string) => void }) {
+  if (view === 'talk') return <Talk vault={real.vault} settings={real.settings} profile={real.profile} people={people} onPeople={onPeople} goSettings={goSettings} onSettings={real.onSettings} focus={focus} />;
   if (view === 'board') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
     return <Board vault={real.vault} creds={creds} onOpenMessage={openMessage} />;

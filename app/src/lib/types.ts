@@ -28,5 +28,5 @@ export interface VoiceTurn { speaker: string; text: string; own: boolean }
 export interface VoiceNote { id: string; createdAt: string; source: 'voice' | 'file'; group: boolean; turns: VoiceTurn[] }
 
 /** Someone the user can reach in a heavy moment. `contact` is a phone or WhatsApp number. */
-export interface Person { name: string; contact: string; message: string }
+export interface Person { name: string; contact: string; message: string; confirmedAt?: string }
 export interface People { safe?: Person; therapist?: Person }
