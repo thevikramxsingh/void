@@ -8,5 +8,20 @@ export interface Settings {
   lockMinutes: number;      // 5 to 60
   lastBackupAt?: string;
   backupReminder: boolean;
+  justListen?: boolean;     // Talk: Void only acknowledges, no questions
 }
 export const DEFAULT_LOCK_MINUTES = 10;
+
+export interface Flags { overthinking: boolean; lowMood: boolean; heavy: boolean; moment: boolean }
+export const NO_FLAGS: Flags = { overthinking: false, lowMood: false, heavy: false, moment: false };
+
+/** A chat message. `day` is the user's local date (YYYY-MM-DD). `topic` groups a run of messages. */
+export interface Message {
+  id: string; day: string; topic: string; createdAt: string;
+  role: 'user' | 'void'; text: string; source: 'typed' | 'voice' | 'file';
+  flags?: Partial<Flags>;
+}
+
+/** Someone the user can reach in a heavy moment. `contact` is a phone or WhatsApp number. */
+export interface Person { name: string; contact: string; message: string }
+export interface People { safe?: Person; therapist?: Person }
