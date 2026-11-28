@@ -35,7 +35,7 @@
       "id": "F6",
       "name": "Void steps back (heavy moments)",
       "milestone": "M2",
-      "passes": false
+      "passes": true
     },
     {
       "id": "F7",

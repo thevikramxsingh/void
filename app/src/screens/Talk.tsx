@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Vault } from '../lib/store';
+import type { Message, People, Person, Profile, Settings } from '../lib/types';
+import { NO_FLAGS } from '../lib/types';
+import { respond } from '../lib/chat';
+import { dayOf, indexMessage, searchMemory } from '../lib/memory';
+import { ProviderError } from '../lib/providers';
+import { JobFailed } from '../lib/jobs';
+import { whatsappUrl } from '../lib/people';
+import { bumpUsage } from '../lib/usage';
+
+interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void }
+
+const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+const newTopic = () => `t-${rid()}`;
+
+export function Talk({ vault, settings, profile, people, goSettings, onSettings }: Props) {
+  const [msgs, setMsgs] = useState<Message[] | null>(null);
+  const [topic, setTopic] = useState(newTopic);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    vault.list<Message>('messages').then((all) => {
+      all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      setMsgs(all);
+      const last = all[all.length - 1];
+      if (last && last.day === dayOf(new Date())) setTopic(last.topic); // same day: carry on
+    });
+  }, [vault]);
+  useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [msgs, busy]);
+
+  const justListen = !!settings.justListen;
+  const toggleListen = async () => { const s = { ...settings, justListen: !justListen }; await vault.put('settings', 'main', s); onSettings(s); };
+
+  const save = useCallback(async (m: Message) => { await vault.put('messages', m.id, m); setMsgs((cur) => [...(cur ?? []), m]); }, [vault]);
+
+  async function send() {
+    const t = text.trim();
+    if (!t || busy || !msgs) return;
+    setBusy(true); setErr('');
+    const now = new Date();
+    const mine: Message = { id: rid(), day: dayOf(now), topic, createdAt: now.toISOString(), role: 'user', text: t, source: 'typed' };
+    const creds = { provider: settings.provider, apiKey: settings.apiKey };
+    try {
+      const history = msgs.filter((m) => m.topic === topic);
+      // Search first, so the new message can't find itself.
+      const memory = await searchMemory(vault, creds, t, { exclude: new Set(history.map((m) => m.id)), now }).catch(() => []);
+      const r = await respond(creds, history, t, { justListen, memory, today: dayOf(now), therapy: profile.therapy });
+      mine.flags = r.flags;
+      await save(mine); setText('');
+      await save({ id: rid(), day: dayOf(new Date()), topic, createdAt: new Date().toISOString(), role: 'void', text: r.text, source: 'typed', flags: r.heavy ? { ...NO_FLAGS, heavy: true } : undefined });
+      if (r.usedAi) void bumpUsage(vault);
+      void indexMessage(vault, creds, mine); // best effort, in the background
+    } catch (e) {
+      // Never lose what the user typed: the draft stays in the box.
+      setErr(e instanceof ProviderError || e instanceof JobFailed ? e.message : "Void couldn't do that right now. Your words are still in the box.");
+    } finally { setBusy(false); }
+  }
+
+  if (!msgs) return null;
+  const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
+    : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
+  const hasKey = !!settings.apiKey;
+
+  return (
+    <div className="talk">
+      <div className="row spread">
+        <h1>Talk</h1>
+        <div className="row">
+          <label className="check small" title="Void only acknowledges and asks nothing"><input type="checkbox" checked={justListen} onChange={toggleListen} /><span>Just listen</span></label>
+          <button className="link" onClick={() => { setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
+        </div>
+      </div>
+      <div className="thread stack" aria-live="polite">
+        <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
+        {msgs.map((m, i) => {
+          const prev = msgs[i - 1];
+          return <div key={m.id}>
+            {(!prev || prev.day !== m.day) && <div className="daymark small muted">{m.day === dayOf(new Date()) ? 'Today' : m.day}</div>}
+            {prev && prev.topic !== m.topic && <div className="daymark small muted">New topic</div>}
+            <div className={`bubble ${m.role === 'user' ? 'you' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
+            {m.role === 'void' && m.flags?.heavy && <Offer people={people} goSettings={goSettings} />}
+          </div>;
+        })}
+        {busy && <div className="muted small" role="status">Void is thinking…</div>}
+        <div ref={end} />
+      </div>
+      {!hasKey
+        ? <div className="notice stack"><div>Connect your AI key first, so Void can reply.</div><button className="primary" onClick={goSettings}>Add my key</button></div>
+        : <div className="composer stack">
+          {err && <div className="err small" role="alert">{err}</div>}
+          <textarea aria-label="Write to Void" rows={3} placeholder={justListen ? 'Say whatever is on your mind. Void will just listen.' : 'What is on your mind?'} value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
+          <div className="row spread"><span className="small muted">Enter to send, Shift+Enter for a new line</span>
+            <button className="primary" disabled={!text.trim() || busy} onClick={() => void send()}>Send</button></div>
+        </div>}
+    </div>
+  );
+}
+
+/** After a heavy moment: the user's own people, drafted and ready. No helplines. */
+function Offer({ people, goSettings }: { people: People; goSettings: () => void }) {
+  const items: [string, Person][] = [];
+  if (people.safe) items.push([`Talk to ${people.safe.name}`, people.safe]);
+  if (people.therapist) items.push([`Message ${people.therapist.name}`, people.therapist]);
+  return <div className="row" style={{ margin: '8px 0 0' }}>
+    {items.map(([label, p]) => {
+      const url = whatsappUrl(p);
+      return url ? <a key={label} className="btn primary" href={url} target="_blank" rel="noreferrer noopener">{label}</a>
+        : <button key={label} onClick={() => void navigator.clipboard?.writeText(p.message)} title={`Copies the message. Number: ${p.contact || 'not saved'}`}>{label} (copy message)</button>;
+    })}
+    {!items.length && <button onClick={goSettings}>Add someone you trust</button>}
+  </div>;
+}

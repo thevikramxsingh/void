@@ -3,7 +3,8 @@
 set -u
 # If a Stop hook already ran once this turn and Claude could not fix it, do not loop forever.
 if [ ! -t 0 ] && command -v jq >/dev/null 2>&1; then
-  [ "$(cat | jq -r '.stop_hook_active // false' 2>/dev/null)" = "true" ] && exit 0
+  input=$(timeout 2 cat 2>/dev/null || true)
+  [ "$(echo "$input" | jq -r '.stop_hook_active // false' 2>/dev/null)" = "true" ] && exit 0
 fi
 cd "$(dirname "$0")/.."
 ./scripts/privacy-check.sh || exit 2

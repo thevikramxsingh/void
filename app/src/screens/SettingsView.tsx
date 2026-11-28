@@ -1,17 +1,22 @@
 import { useRef, useState } from 'react';
-import type { Profile, Settings } from '../lib/types';
+import { useEffect } from 'react';
+import type { People, Person, Profile, Settings } from '../lib/types';
+import { DEFAULT_SAFE_MESSAGE, DEFAULT_THERAPIST_MESSAGE } from '../lib/people';
+import { usageThisMonth } from '../lib/usage';
 import { backupFileName, deleteEverything, makeBackup, type Vault } from '../lib/store';
 import { PROVIDERS, checkKey, maskKey, type ProviderId } from '../lib/providers';
 import { applyPrefs, readPref, writePref } from '../lib/prefs';
 
-interface Props { vault: Vault; profile: Profile; settings: Settings; onSettings: (s: Settings) => void; onWiped: () => void }
+interface Props { vault: Vault; profile: Profile; settings: Settings; people: People; onPeople: (p: People) => void; onSettings: (s: Settings) => void; onWiped: () => void }
 
-export function SettingsView({ vault, settings, onSettings, onWiped }: Props) {
+export function SettingsView({ vault, settings, people, onPeople, onSettings, onWiped }: Props) {
   const save = async (s: Settings) => { await vault.put('settings', 'main', s); onSettings(s); };
   return (
     <div className="stack">
       <h1>Settings</h1>
       <KeySection settings={settings} save={save} />
+      <UsageSection vault={vault} />
+      <PeopleSection vault={vault} people={people} onPeople={onPeople} />
       <LockSection settings={settings} save={save} />
       <BackupSection vault={vault} settings={settings} save={save} />
       <LookSection />
@@ -96,4 +101,31 @@ function DeleteSection({ onWiped }: { onWiped: () => void }) {
         <input ref={ref} type="text" aria-label="Type DELETE to confirm" placeholder="Type DELETE" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
         <div className="row"><button className="danger" disabled={typed !== 'DELETE' || busy} onClick={async () => { setBusy(true); await deleteEverything(); onWiped(); }}>{busy ? 'Deleting…' : 'Delete everything'}</button>
           <button onClick={() => { setOpen(false); setTyped(''); }}>Cancel</button></div></div>}</section>;
+}
+
+function UsageSection({ vault }: { vault: Vault }) {
+  const [n, setN] = useState<number | null>(null);
+  useEffect(() => { usageThisMonth(vault).then(setN); }, [vault]);
+  return <section><h2>AI use this month</h2><p className="small muted">{n === null ? '' : `Void has asked your AI provider for about ${n} replies this month.`} Exact prices change, so none are shown. Your provider's page has the real bill.</p></section>;
+}
+
+function PeopleSection({ vault, people, onPeople }: { vault: Vault; people: People; onPeople: (p: People) => void }) {
+  const save = async (p: People) => { await vault.put('people', 'main', p); onPeople(p); };
+  return <section><h2>Your people</h2>
+    <p className="small muted">When things feel heavy, Void offers these two, with a message ready to send. Stored only on this device.</p>
+    <PersonForm title="Safe-space person" person={people.safe} fallback={DEFAULT_SAFE_MESSAGE} onSave={(p) => save({ ...people, safe: p })} onClear={() => save({ ...people, safe: undefined })} />
+    <PersonForm title="Therapist" person={people.therapist} fallback={DEFAULT_THERAPIST_MESSAGE} onSave={(p) => save({ ...people, therapist: p })} onClear={() => save({ ...people, therapist: undefined })} />
+  </section>;
+}
+
+function PersonForm({ title, person, fallback, onSave, onClear }: { title: string; person?: Person; fallback: string; onSave: (p: Person) => void; onClear: () => void }) {
+  const [name, setName] = useState(person?.name ?? ''); const [contact, setContact] = useState(person?.contact ?? ''); const [message, setMessage] = useState(person?.message ?? fallback);
+  const [saved, setSaved] = useState(false);
+  return <div className="item stack"><b>{title}</b>
+    <input type="text" aria-label={`${title} name`} placeholder="Name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
+    <input type="text" aria-label={`${title} WhatsApp or phone number`} placeholder="WhatsApp or phone number, with country code" value={contact} onChange={(e) => { setContact(e.target.value); setSaved(false); }} />
+    <input type="text" aria-label={`${title} message`} value={message} onChange={(e) => { setMessage(e.target.value); setSaved(false); }} />
+    <div className="row"><button className="primary" disabled={!name.trim()} onClick={() => { onSave({ name: name.trim(), contact: contact.trim(), message: message.trim() || fallback }); setSaved(true); }}>Save</button>
+      {person && <button className="link" onClick={() => { onClear(); setName(''); setContact(''); setMessage(fallback); }}>Remove</button>}
+      <span className="small ok" aria-live="polite">{saved ? 'Saved' : ''}</span></div></div>;
 }
