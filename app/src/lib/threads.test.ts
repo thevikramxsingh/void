@@ -2,7 +2,7 @@ import { activityEvents, listActivity } from './activity';
 import { undoActivity } from './undo';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
-import { keepProposal, type Card, type CardProposal } from './cards';
+import { deleteCard, keepProposal, type Card, type CardProposal } from './cards';
 import { dismissThreadProposal, drawThread, keepThreadProposal, linkCard, linkPending, listThreadProposals, listThreads, pairKey, pickCandidates, removeThread, threadEvents, type Thread } from './threads';
 import type { Message } from './types';
 
@@ -168,5 +168,38 @@ describe('threads (F10)', () => {
     await keepProposal(vault, proposal('p4', { kind: 'merge', targetIds: [b.id, c.id], title: 'Sleep', summary: 'Awake at 3 am.', sources: [{ messageId: 'm2', quote: 'lying awake' }] }));
     const [t] = await listThreads(vault) as Thread[];
     expect(new Set([t.a, t.b])).toEqual(new Set([a.id, b.id]));
+  });
+});
+
+describe('deleting a card leaves nothing behind (C35)', () => {
+  it('delete removes its threads, vectors and run marks; a card deleted while the thread job runs gets no thread', async () => {
+    const vault = await createVault('correct horse battery');
+    await seed(vault);
+    const fight = await keepProposal(vault, FIGHT);
+    const a = await keepProposal(vault, SLEEP);
+    await drawThread(vault, fight.id, a.id, 'both');
+    await vault.put('cardVectors', a.id, { id: a.id, updatedAt: a.updatedAt, vec: [1] });
+    await vault.put('linkRuns', a.id, { id: a.id, updatedAt: a.updatedAt });
+    await deleteCard(vault, a.id);
+    expect(await listThreads(vault)).toEqual([]);
+    expect(await vault.list('cardVectors')).toEqual([]);
+    expect(await vault.get('linkRuns', a.id)).toBeFalsy();
+
+    // The user undoes the new card while the job is still waiting for the AI.
+    const b = await keepProposal(vault, SLEEP);
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    const slow = { provider: 'gemini' as const, apiKey: 'AIza-test', fetchImpl: (async () => {
+      await gate;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ threads: [{ with: fight.id, kind: 'person', label: 'same person: manager', reason: 'r',
+        quotes: { new: 'what my manager said', other: 'My manager shouted' } }] }) }] } }] }), { status: 200 });
+    }) as unknown as typeof fetch };
+    const job = linkCard(vault, slow, b.id, { auto: true });
+    await new Promise((r) => setTimeout(r, 20));
+    await deleteCard(vault, b.id);
+    release();
+    expect(await job).toEqual([]);
+    expect(await listThreads(vault)).toEqual([]);
+    expect(await listActivity(vault)).toEqual([]);
+    expect(await vault.get('linkRuns', b.id)).toBeFalsy();
   });
 });

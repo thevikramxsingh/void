@@ -161,12 +161,16 @@ async function run(vault: Vault, creds: Creds, cardId: string, auto: boolean): P
   if (candidates.length) {
     const byId = new Map(candidates.map((c) => [c.id, c]));
     const turn = `New card:\n${show(card)}\n\nOther cards:\n${candidates.map(show).join('\n\n')}`;
-    const drafts = await runJson(creds, buildThreadSystem(), [{ role: 'user', text: turn }], (x) => checkThreads(x, card, byId));
+    const answered = await runJson(creds, buildThreadSystem(), [{ role: 'user', text: turn }], (x) => checkThreads(x, card, byId));
+    // The call took seconds. The user may have deleted or undone this card, or a candidate, meanwhile: look again before writing anything.
+    if (!(await vault.get<Card>('cards', card.id))) { await dropCardThreads(vault, card.id); return []; }
+    const alive = new Set((await vault.list<Card>('cards')).map((c) => c.id));
+    const drafts = answered.filter((d) => alive.has(d.b));
     const now = new Date().toISOString();
     proposals = drafts.map((d) => ({ ...d, id: rid('tp'), status: 'proposed' as const, createdAt: now }));
     for (const p of proposals) await vault.put('threadProposals', p.id, p);
     if (auto) { for (const p of proposals) await autoKeep(vault, p); proposals = []; }
-    for (const c of candidates) await vault.put<Judged>('threadJudged', pairKey(card.id, c.id), { id: pairKey(card.id, c.id), at: { [card.id]: card.updatedAt, [c.id]: c.updatedAt } });
+    for (const c of candidates.filter((x) => alive.has(x.id))) await vault.put<Judged>('threadJudged', pairKey(card.id, c.id), { id: pairKey(card.id, c.id), at: { [card.id]: card.updatedAt, [c.id]: c.updatedAt } });
   }
   await vault.put<LinkRun>('linkRuns', card.id, { id: card.id, updatedAt: card.updatedAt });
   if (proposals.length) changed();
@@ -243,6 +247,9 @@ export async function dropCardThreads(vault: Vault, cardId: string): Promise<voi
     for (const t of await vault.list<Thread | ThreadProposal>(coll)) if (t.a === cardId || t.b === cardId) await vault.remove(coll, t.id);
   }
   await vault.remove('cardVectors', cardId); await vault.remove('linkRuns', cardId);
+  for (const coll of ['threadJudged', 'threadDismissed'] as const) {
+    for (const j of await vault.list<{ id: string }>(coll)) if (j.id.split('|').includes(cardId)) await vault.remove(coll, j.id);
+  }
   changed();
 }
 
