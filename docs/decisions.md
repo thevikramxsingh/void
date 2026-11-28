@@ -1,0 +1,34 @@
+# Void: decisions
+
+Locked 2026-11-19. Vikram asked Claude to make every call. The guiding rule is **as user-friendly as possible, without breaking the privacy promise.** Each line says what was decided and why. Change any of them by saying so in the thread.
+
+## Part A: settled for version 1
+
+| # | Question | Decision | Why |
+|---|---|---|---|
+| A1 | Where it runs first | **A web app in the browser on your Mac (M1 Air), installable as a Dock icon** | No phone for now. A web app is the fastest thing to build and to try, and it can't harm your Mac. |
+| A2 | Language and tools | **TypeScript, React and Vite, as a Progressive Web App (PWA). Phones come later with Capacitor**, which wraps this same code into Android and iPhone apps. | It's the quickest route to a polished, friendly interface. It also gives a real phone path with no rewrite. I dropped the Expo idea: on the web it adds friction for no gain right now. |
+| A3 | Storage | **Everything is encrypted inside the browser (IndexedDB, AES-GCM) with a key derived from a passphrase you set.** | Nothing leaves the Mac except calls to your own AI provider. |
+| A4 | Backup | **One-tap "Save a backup": an encrypted file you keep, plus a gentle weekly reminder. "Restore from backup" sits on the welcome screen.** | Clearing browser data would otherwise wipe everything. The builders still can't read the file. |
+| A5 | AI provider | **Google Gemini is the default; OpenAI is the second choice in Settings.** | A Gemini key is free, takes about a minute with a Google account, and one key handles both chat and voice notes. That's the friendliest start for the general public. **Privacy note:** on Google's free tier, Google may use the data to improve its products, so setup says so plainly and shows how to switch to paid. The code keeps providers swappable, so Claude and others can be added. |
+| A6 | Getting a key | **A guided screen: a "Get my free key" button opens the right page, then three illustrated steps, paste, an instant check and a plain error if it fails.** You can also tap "Look around first" to see a demo filled with a sample story before adding a key. | People see the value before they do anything technical. |
+| A7 | Voice notes | **A big mic button in the chat, plus drag-and-drop for audio files (such as a voice note saved from WhatsApp Web). The app transcribes it with your key and shows the text to confirm before it becomes a card.** | No server is needed, which keeps the promise. Sharing from WhatsApp comes with the phone app. |
+| A8 | Group-chat voice notes | **Only notes you choose to add. Before saving, you confirm which parts are your own words.** | It respects the other people in the chat. |
+| A9 | When words suggest danger | **No helplines and no generic crisis screen** (Vikram, 2026-11-19). Void stops drilling, says it's there, and offers the user's own safe-space person or therapist, drafted and ready. | Void is an aid built from the user's own life, not a generic wellness app. |
+| A10 | Sharing the brief | **The brief is a nicely formatted PDF made on the Mac. "Download" and "Email it" (which opens your mail app with the file ready to attach).** No hosted links. | No server is needed. |
+| A11 | Privacy rule 4 | **"You can lock it, and you can wipe it."** The app asks for the passphrase on open and locks itself after 10 minutes idle. One tap deletes everything, after a confirm. No analytics or crash reports carry user content. | It makes the promise easy to see and to use. |
+| A12 | Language | **English screens. Void replies in whatever language you write in, Hinglish included.** | That's how people actually talk. |
+| A13 | Who it's for | **Adults 18 and over, confirmed at setup. Void is framed as an aid beside therapy, with no clinical claims.** | Honest framing, as the story asks. |
+| A14 | Version 1 scope | **Scenes 1 to 3 plus the brief from Scene 8.** Detailed in plan.md. | That's the smallest version that delivers the core promise: a new therapist gets up to speed fast. |
+
+## Part B: deferred until after version 1
+
+| # | Question | Default for now |
+|---|---|---|
+| B0 | Therapist directory | **Built only from the user's own past and current therapists (the record book). No outside directories** (Vikram, 2026-11-19). |
+| B1 | "Scores" in Records | Assume questionnaire scores (PHQ-9, GAD-7). Decide when Records is built. |
+| B2 | Ping frequency | Not in v1. Decide with booster sessions. |
+| B3 | 8-minute nudge | Not in v1. Note that an app can't send a WhatsApp message on its own, so the user will need one tap to confirm. |
+| B4 | "Images of the feelings" | Not in v1. Lean towards a user-picked colour and emoji per moment. |
+| B5 | Intelligence layer | Not in v1. Keep data timestamped and linked so it's ready. |
+| B6 | Money | Not decided. Users already pay their AI provider, if anything. |

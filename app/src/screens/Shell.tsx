@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { DEMO } from '../lib/demo';
+import type { Profile, Settings } from '../lib/types';
+import type { Vault } from '../lib/store';
+import { SettingsView } from './SettingsView';
+
+type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
+const NAV: [View, string][] = [['talk', 'Talk'], ['board', 'Board'], ['chapters', 'Chapters'], ['feel', 'Feel better'], ['therapy', 'Therapy'], ['settings', 'Settings']];
+
+interface RealProps { demo?: false; vault: Vault; profile: Profile; settings: Settings; onLock: () => void; onSettings: (s: Settings) => void; onWiped: () => void }
+interface DemoProps { demo: true; onExit: () => void }
+
+const WEEK = 7 * 24 * 3600 * 1000;
+
+export function Shell(props: RealProps | DemoProps) {
+  const [view, setView] = useState<View>('talk');
+  const [hideBackup, setHideBackup] = useState(false);
+  const demo = props.demo === true;
+  const real = props.demo ? null : props;
+  const needsBackup = !!real && real.settings.backupReminder && !hideBackup &&
+    Date.now() - new Date(real.settings.lastBackupAt ?? real.profile.createdAt).getTime() > WEEK;
+
+  return (
+    <div className="shell">
+      <nav className="side" aria-label="Main">
+        <div className="brand">VOID</div>
+        {NAV.map(([v, l]) => <button key={v} className="nav" aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>{l}</button>)}
+        <div className="grow" />
+        <button className="nav" onClick={() => setView('settings')} title="Your safe-space person and therapist">Talk to my people</button>
+        {real && <button className="nav" onClick={real.onLock}>Lock now</button>}
+      </nav>
+      <div className="right">
+        {demo && <div className="banner"><span>This is a sample. Add your key to start yours.</span>
+          <button onClick={(props as DemoProps).onExit}>Leave the sample</button></div>}
+        {real && !real.settings.apiKey && <div className="banner"><span>Void needs your AI key before it can talk.</span><button onClick={() => setView('settings')}>Add my key</button></div>}
+        {needsBackup && <div className="banner"><span>It's been a week. Save a backup so a cleared browser can't take your story.</span>
+          <button onClick={() => setView('settings')}>Save a backup</button><button className="link" onClick={() => setHideBackup(true)}>Not now</button></div>}
+        <main className="main"><div className="inner fade" key={view}>
+          {view === 'settings'
+            ? (real ? <SettingsView {...real} /> : <Sample title="Settings" body="Your key, lock, backup and delete options live here. They're switched off in the sample so nothing real can be changed." />)
+            : demo ? <DemoView view={view} /> : <RealView view={view} settings={real!.settings} profile={real!.profile} goSettings={() => setView('settings')} />}
+        </div></main>
+      </div>
+    </div>
+  );
+}
+
+function Sample({ title, body }: { title: string; body: string }) { return <><h1>{title}</h1><p className="muted">{body}</p></>; }
+
+const COMING: Record<string, string> = {
+  board: 'Your cards and the lines between them will show up here once you start talking.',
+  chapters: 'Chapters of your story will show up here as Void learns what matters most to you.',
+  feel: 'Coping ideas, wins and your daily habits will live here.',
+  therapy: 'Your brief, therapists, sessions and records will live here.',
+};
+
+function RealView({ view, settings, profile, goSettings }: { view: Exclude<View, 'settings'>; settings: Settings; profile: Profile; goSettings: () => void }) {
+  if (view === 'talk') {
+    const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
+      : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
+    return <>
+      <h1>Talk</h1>
+      <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
+      {settings.apiKey
+        ? <p className="muted">Your key is connected. The conversation itself arrives in the next step of the build, so there's nothing to type into yet.</p>
+        : <div className="notice stack" style={{ marginTop: 16 }}><div>Connect your AI key first, so Void can reply.</div><button className="primary" onClick={goSettings}>Add my key</button></div>}
+    </>;
+  }
+  return <><h1>{NAV.find(([v]) => v === view)![1]}</h1><p className="muted">{COMING[view]}</p><p className="small muted">This part is built in a later step.</p></>;
+}
+
+function DemoView({ view }: { view: Exclude<View, 'settings'> }) {
+  const d = DEMO;
+  if (view === 'talk') return <><h1>Talk</h1><div className="stack">{d.chat.map((m, i) =>
+    <div key={i} className={`bubble ${m.from === 'you' ? 'you' : ''}`}><b className="muted small">{m.from === 'you' ? d.name : 'Void'}</b><p>{m.text}</p></div>)}</div></>;
+  if (view === 'board') return <><h1>Board</h1>{d.cards.map((c) => <div className="item" key={c.title}><h3>{c.title}</h3><p>{c.summary}</p><ul className="small muted">{c.points.map((p) => <li key={p}>{p}</li>)}</ul></div>)}
+    <h2>Threads</h2>{d.threads.map((t) => <div className="item" key={t.label}><h3>{t.label}</h3><p className="small muted">{t.between.join('  ↔  ')}</p></div>)}</>;
+  if (view === 'chapters') return <><h1>Chapters</h1>{d.chapters.map((c) => <div className="item" key={c.name}><h3>{c.name}</h3><p className="small muted">{c.episodes.join(' · ')}</p></div>)}</>;
+  if (view === 'therapy') return <><h1>Therapy</h1><div className="item"><h3>Brief, version 1</h3><p>{d.brief}</p></div></>;
+  return <><h1>Feel better</h1><p className="muted">Coping ideas, wins and habits would show here once you've been talking for a while.</p></>;
+}
