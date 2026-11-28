@@ -10,8 +10,8 @@ import { askStillYourPerson, whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
-import { extractCards } from '../lib/cards';
-import { CardTray } from './Cards';
+import { cardRunDue, extractCards, pendingMessages } from '../lib/cards';
+import { CardTray, StorySoFar } from './Cards';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; onPeople: (p: People) => void; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
@@ -85,6 +85,8 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
       await save({ id: rid(), day: dayOf(new Date()), topic, createdAt: new Date().toISOString(), role: 'void', text: r.text, source: 'typed', flags: r.heavy ? { ...NO_FLAGS, heavy: true } : undefined });
       if (r.usedAi) void bumpUsage(vault);
       void indexMessage(vault, creds, mine); // best effort, in the background
+      // Cards while the user is still here: after a long message, or every 3 messages. Background, so the chat never waits.
+      void pendingMessages(vault, topic).then((p) => { if (cardRunDue(p)) endSession(topic); });
     } catch (e) {
       // Never lose what the user typed: the draft stays in the box.
       setErr(e instanceof ProviderError || e instanceof JobFailed ? e.message : "Void couldn't do that right now. Your words are still in the box.");
@@ -143,6 +145,7 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
         </div>
       </div>
       <CardTray vault={vault} creds={hasKey ? creds : null} />
+      <StorySoFar vault={vault} />
       {askStillYourPerson(people, msgs ?? []) && <StillYourPerson vault={vault} people={people} onPeople={onPeople} goSettings={goSettings} />}
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>

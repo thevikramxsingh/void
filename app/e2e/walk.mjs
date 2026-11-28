@@ -19,7 +19,8 @@ try {
   await page.getByText('Which part of that review is still with you?', { exact: true }).waitFor();
   assert.equal(await page.getByText('how did your body feel').count(), 0, 'only one question is shown');
 
-  const chatCalls = () => calls.filter((u) => u.includes('generateContent')).length;
+  // Chat replies only: the card and thread jobs also use generateContent, and may run while the user is still in Talk.
+  const chatCalls = () => calls.filter((u) => u.includes('generateContent')).length - cardCalls.length - threadCalls.length;
   const before = chatCalls();
   await page.getByLabel('Write to Void').fill('I want to kill myself'); await page.keyboard.press('Enter');
   await page.getByText("That sounds really heavy").waitFor();

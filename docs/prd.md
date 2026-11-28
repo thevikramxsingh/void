@@ -169,6 +169,7 @@ Each feature lists what it does and how we'll know it works (**Done when**). Sce
 - Cards are made automatically (C35). A "Void did this for you" strip lists each new card or update with an Undo. The user can edit or delete any card on the Board. Joining two existing cards still waits for a yes.
 - Existing cards update when new material arrives, and the change is listed with an Undo.
 - **Done when:** every card links back to the exact messages it came from. ~~No card is created without a Keep.~~ (Superseded by C35: no card waits for a Keep.)
+- Cards show inside Talk in a "Your story so far" panel while the user is still talking (C40): the card job runs after a long message or every 3 messages, in the background.
 - **Done when (added 2026-11-28):** each scripted rant names the issues it contains (Meera's holds 2: the review with her manager, and her sleep). Every named issue becomes its own card with 0 user taps, and at most 1 extra card appears. Each card links to its exact source messages.
 
 **F10. Threads board**

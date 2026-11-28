@@ -1,1 +1,4 @@
-{ "firstCard": 1, "firstThread": 2 }
+{
+  "firstCard": 0,
+  "firstThread": 0
+}
