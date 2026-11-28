@@ -20,7 +20,7 @@ Written 2026-11-28. Revised 2026-11-28 after Vikram's feedback.
 - Their first rule [P]: "find the simplest solution possible, and only increasing complexity when needed."
 - For Void that means:
   - **Inside the product:** a full interface where every AI feature is one small, named job with a fixed output the user confirms. Chat is one call per message. Most screens (board layout, flowchart, habits, nudges, PDFs) need no AI call at all. No swarm of agents.
-  - **Building the product:** a short CLAUDE.md, a few hooks, a feature list, and a test-running reviewer. No long-running overnight agents.
+  - **Building the product:** a short CLAUDE.md, hooks, a feature list, a skeptical reviewer, and a milestone runner that builds feature by feature without asking Vikram. No parallel swarms.
 - Every extra layer below has a "when to add it" and a "skip it if".
 
 ---
@@ -359,64 +359,39 @@ Estimates. I will measure these in M2 and M3. Settings already plans to show a m
 
 ### Ladder, building the product
 
-**Rung 0: Git, GitHub, and a short CLAUDE.md (do now)**
-- **Git + GitHub** (decided: public repo https://github.com/thevikramxsingh/void, and all work flows through it): version history, backup, and the thing you post on LinkedIn.
-  - One branch per milestone, work in small commits, a pull request to merge each one.
-  - CLAUDE.md, hooks, features.json and the docs all live in the repo, so any session starts from the same files.
-  - Public repo rule: no keys, `.env` files or personal data are ever committed. A hook scans for them.
-- **CLAUDE.md** [P]: a Markdown file Claude reads at the start of every session.
-  - Keep under 200 lines. Only what Claude can't learn from the code.
-  - Candidate contents [I]:
-    - How to run, test, and build (`npm test`, `npm run build`).
-    - Privacy rules: "No network calls except to the user's chosen AI provider. No analytics. No third-party scripts."
-    - Void rules: the 7 AI rules from PRD section 9, and "no helplines".
-    - Design rule: low-stimulation, no beige.
-    - Gotcha: "the project folder mount doesn't support `npm install`. Work in a local copy and sync back."
-    - Working style: "plan first, wait for approval, do the hands-on work yourself."
-- Cost: free. Do it first.
+**Revised 2026-11-28.** The first version of this ladder said "don't run long-running agents". That was wrong for Vikram's goal: he says yes once and agents build with minimal prompting from him. The ladder below is the build system. Every rung is built and in the repo unless it says otherwise.
 
-**Rung 1: Hooks (add at M2)**
-- What [P]: scripts Claude Code runs automatically. Unlike CLAUDE.md, they **cannot be ignored**.
-- Candidates [I]:
-  - **Stop hook**: run type check and tests. If they fail, Claude is blocked from finishing and told why. This is the answer to "claims done when it isn't".
-  - **Privacy hook**: scan changed files for new `fetch(` hosts, analytics packages, or script tags. Block if found.
-  - **Format hook**: auto-format after each edit.
-- Cost: a few small files. Seconds per run.
-- Add when: you have working tests (M1 already has 13).
+**Rung 0: Git, GitHub, and a short CLAUDE.md. Built.**
+- `CLAUDE.md` holds the never-break rules, the working routine, the no-band-aid rule and the human gates.
 
-**Rung 2: Feature list + progress file (add at M2, before the chat)**
-- What [P]: the harness posts' core trick, scaled down.
-  - `features.json`: your PRD features F1 to F25, each `"passes": false` until a real end-to-end test passes.
-  - `progress.md`: a short log: what was done, what's next.
-  - Rule: one feature at a time, commit after each.
-- Why [I]: the PRD already lists the features. This turns it into a checklist Claude can't quietly skip, and any new session can pick up where the last stopped.
-- Cost: free. A few files.
-- You already do part of this with plan.md and the thread history.
+**Rung 1: Hooks and mechanical checks. Built.**
+- [P] Hooks run on their own and cannot be talked out of it. A Stop hook runs `scripts/check.sh` (privacy scan, features-file guard, fix-commit guard, types, tests).
+- `scripts/check-features.mjs` enforces the feature list: only `passes` flips, a feature passes only with its named test present, and a later milestone cannot pass before an earlier one.
+- `scripts/check-fix-commits.sh` fails any "fix" commit without `Root cause:`, `Not a band-aid because:` and `Alternatives:`.
+- Not yet proven inside a real interactive session: that the hooks fire there. They were exercised by hand and by headless `claude -p`.
 
-**Rung 3: Subagents (add at M3 or when the main chat gets cluttered)**
-- What [P]: Markdown files in `.claude/agents/`, each with limited tools and optionally a cheaper model.
-- Candidates [I]:
-  - `privacy-auditor`: read-only. Lists every network call and every place user text could leave the browser.
-  - `heavy-moment-tester`: runs the 20 phrases and reports pass/fail.
-  - `persona-runner`: runs Meera/Arjun/Riya scripted chats and flags replies that break the 7 rules.
-- Cost: each run uses its own tokens, but keeps the main session clean.
-- Skip it if: a plain test script does the same job. Prefer scripts for anything checkable by code.
+**Rung 2: Feature list + progress file + routine. Built.**
+- [P] `docs/features.json` (each feature has a `test`), `docs/progress.md`, and `docs/runner-prompt.md`, the one routine every session follows: orient, check, test first, build, browser check, log, commit, stop.
 
-**Rung 4: A separate QA evaluator at milestone ends (add at M4)**
-- What [P]: a fresh session, with a skeptical prompt, drives the real app in a browser (Playwright) and tries to break it, checking against the milestone's "Done when" lines.
-- Why [P]: models over-praise their own work. A separate evaluator is easier to make strict.
-- Cost [P]: their harness runs were expensive. Mine would be much smaller, but one QA pass per milestone is still real usage. Do it at the end of each milestone, not each feature.
-- You already did a Playwright walk-through at M1. This formalizes it.
+**Rung 3: Reviewer subagent. Built.**
+- [P pattern] `.claude/agents/reviewer.md`: fresh context, read-only plus test commands, skeptical, skips style. Checks the Done-when proof, the never-break rules, band-aids, scope and decision logging. Ends with `VERDICT: PASS` or `FAIL`.
+- Cost: one extra session per feature.
 
-**Rung 5: Worktrees (only if you run two sessions at once)**
-- What [P]: `claude --worktree <name>` gives each session its own branch and folder.
-- Use when: two independent pieces are in flight, such as Coping (M6) and Records (M8).
-- Overkill for you now [I]: solo, one thing at a time.
+**Rung 4: Milestone runner. Built.**
+- [P pattern: one feature per fresh session, state in files] `scripts/run-milestone.sh M3` loops over a milestone's unfinished features: build session, reviewer session, one repair attempt if rejected, stop on a blocker or timeout. It refuses to start a milestone while an earlier one has unfinished features, and it never pushes to `main` or merges.
+- Overkill note: this is a bash loop, not a swarm. No parallel agents.
 
-**Rung 6: Long-running unattended agents and multi-agent builders (don't)**
-- What [P]: planner, builder, evaluator running for hours.
-- Anthropic's own evidence: it worked, at roughly $124 to $200 per big run, and they say to strip parts out as models improve.
-- Overkill for you [I]: your milestones are small and you want to review each step. You also said you want to approve plans before building.
+**Rung 5: PR review in CI. Built, needs one secret from Vikram.**
+- [P] `.github/workflows/claude-review.yml` uses `anthropics/claude-code-action@v1`. It only comments. It skips quietly until `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` is set as a repo secret. Not yet run in CI: that needs the secret.
+- Optional on Vikram's Mac: `/ship` (Claude Code CLI) opens the PR, reviews it, then babysits failing checks and review comments. It never merges. [P] Needs Claude Code 2.1.330+, `gh auth login`, git 2.38+. Not available in cloud sessions. The org-wide agents in "Claude Ship" (PR Steward, Claude Approvals) are Team and Enterprise only, so not for a solo plan. Whether `/ship` works on a personal Pro or Max plan is not stated on the pages, so unconfirmed.
+
+**Rung 6: Evals for the AI behaviour. Not built.**
+- [P pattern] About 20 made-up rants plus a judge rubric from PRD section 9. Needs a real key, so F5 and F7 (M2) stay `false` until Vikram pastes one once.
+
+**Rung 7: Auto-merge when green. Not switched on.**
+- Decided with Vikram: he merges the first milestone run himself. After that, merge automatically when CI and the reviewer pass. Needs a GitHub branch rule requiring CI on `main`, which was not set from here (no GitHub settings access in this session).
+
+**Still not for Vikram [I]:** multi-hour planner + builder + evaluator runs (Anthropic's own run cost about $200), worktrees and parallel builders, multi-agent swarms (coding shares one context).
 
 ### A rule that applies to every rung [P]
 - Re-check the harness every few milestones. Delete any piece that is no longer needed. Anthropic: "every component in a harness encodes an assumption about what the model can't do on its own."
@@ -436,8 +411,10 @@ Estimates. I will measure these in M2 and M3. Settings already plans to show a m
 | M6 | Detection and wins use flags already built; no new AI job | Coping |
 | M7 | Booster opener and points, Ping topic | Boosters and pings |
 | M8 | Pattern words, Read a document | Records |
-| Later, if needed | Classifier call, memory tool, subagents, worktrees | Only if a test shows the need |
-| Never (for now) | Multi-agent swarm, overnight agents, conversation logging | Cost, shared context, privacy |
+| Before M3 (done 2026-11-28) | Rungs 0 to 5 above: guards, reviewer, milestone runner, PR review | Vikram says yes; agents build without prompting |
+| After the first milestone run | Auto-merge when green, AI-behaviour evals with a real key | Rungs 6 and 7 |
+| Later, if needed | Classifier call, memory tool, worktrees | Only if a test shows the need |
+| Never (for now) | Parallel multi-agent swarms, hours-long planner/builder/evaluator runs, conversation logging | Cost, shared context, privacy |
 
 ---
 
