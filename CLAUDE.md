@@ -49,6 +49,9 @@ A commit that starts with "fix" must have `Root cause:`, `Not a band-aid because
 - Nothing in M3 or later starts until the loop (this file, the reviewer, `run-milestone.sh`, the checks) is on `main`.
 - On your own machine, after a pull request is open, `/ship` (Claude Code CLI, needs `gh auth login`) can babysit CI failures and review comments. It never merges. It is optional and its availability on a personal plan is not confirmed.
 
+## No manual work (Vikram, 2026-11-28: "magical, no manual work")
+`npm run e2e` also runs the story walker (`app/e2e/story.mjs`), which plays a made-up persona and counts the taps a person needs to see value. Baselines are in `app/e2e/tap-baseline.json` and can only go down. The reviewer's check F fails any feature that adds a manual step.
+
 ## Gotchas
 - AI model names are in one place, `app/src/lib/providers.ts`. Check them against the provider's current docs when a real key is first tried.
 - In the old shared project folder `npm install` fails (no symlinks). Work in this clone.

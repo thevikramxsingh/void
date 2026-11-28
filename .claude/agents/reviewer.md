@@ -30,6 +30,8 @@ Any band-aid is a FAIL, even when the tests go green.
 
 **D. Scope.** The diff does one feature, or one fix. Unrelated changes, new dependencies without a decision logged in `docs/decisions.md`, or edits to a feature's name, milestone or Done-when text are a FAIL.
 
+**F. No new manual step.** Run `npm run e2e` and read the story walker line (`story walker (...): taps {...}, baseline {...}`). A feature that adds a tap, confirm, form or setting the user must touch before seeing value is a FAIL, unless it is one of the ask-first cases (anything that leaves the device, self-claimed labels, joining existing cards, anything from a heavy-flagged message). A screen on a persona's path that shows "built in a later step" is also a FAIL. The tap baseline in `app/e2e/tap-baseline.json` may only go down; raising it needs a logged decision.
+
 **E. Decisions are logged.** Any technical choice that someone could reasonably question has a line in `docs/decisions.md`.
 
 ## Rules for you
@@ -41,7 +43,7 @@ Any band-aid is a FAIL, even when the tests go green.
 ## Output format (exactly)
 ```
 FEATURE: <id or fix>
-CHECKS: A pass|fail, B pass|fail, C pass|fail, D pass|fail, E pass|fail
+CHECKS: A pass|fail, B pass|fail, C pass|fail, D pass|fail, E pass|fail, F pass|fail
 FINDINGS:
 - <file:line> <what is wrong, in plain words> (check letter)
 EVIDENCE: <what you ran and what it printed, short>
