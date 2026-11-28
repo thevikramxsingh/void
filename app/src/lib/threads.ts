@@ -81,7 +81,8 @@ export async function pickCandidates(vault: Vault, creds: Creds | null, card: Ca
     const shared = [...tagSet(c)].filter((t) => myTags.has(t)).length;
     return keywordScore(text, cardText(c)) + 0.25 * shared;
   };
-  return pool.map((c) => [c, score(c)] as const).sort((x, y) => y[1] - x[1]).slice(0, CANDIDATES).map(([c]) => c);
+  const recent = (c: Card) => 1 - Math.min(0.3, 0.1 * ((Date.parse(card.createdAt) - Date.parse(c.createdAt)) / (365 * 864e5)));
+  return pool.map((c) => [c, score(c) * recent(c)] as const).sort((x, y) => y[1] - x[1]).slice(0, CANDIDATES).map(([c]) => c);
 }
 
 /** Card embeddings, kept in the vault and redone only when a card changes. Best effort: on failure, cards rank by words. */
@@ -103,6 +104,7 @@ export function buildThreadSystem(): string {
   return `You are Void's thread finder. The user keeps cards about what is going on in their life. You link a new card to other cards that share something.
 Rules:
 1. For each other card, decide if it shares a person, a feeling, a place or a pattern with the new card. Only clear, specific links. It is fine to return none.
+1b. Kind "person" means the SAME named person, listed under "People" on both cards. A shared role word such as "manager" is never enough: a new manager is a different person. Kind "pattern" joins cards across different people or years when the same feeling or situation repeats (for example dread before reviews with an old manager and with a new one). Cards show the date they were made; an old card is history, so say so ("two years ago") in the reason and never present it as current.
 2. "label" is short and in the user's own words, like "same person: manager" or "sleep".
 3. "reason" is one sentence that quotes both cards. "quotes.new" is words copied exactly from the new card, "quotes.other" words copied exactly from the other card.
 4. Never diagnose, name a disorder, or give medication advice.
@@ -110,9 +112,12 @@ Rules:
 Answer with only this JSON object: {"threads": [{"with": string, "kind": "person" | "feeling" | "place" | "pattern", "label": string, "reason": string, "quotes": {"new": string, "other": string}}]}`;
 }
 
-const show = (c: Card) => `[${c.id}] ${c.title}. ${c.summary}${c.points.length ? `\nPoints: ${c.points.join('; ')}` : ''}${c.sources.length ? `\nThe user's words: ${c.sources.map((s) => `"${s.quote}"`).join(' ')}` : ''}`;
+const show = (c: Card) => `[${c.id}] (${c.createdAt.slice(0, 10)}) ${c.title}. ${c.summary}${c.who?.length ? `\nPeople: ${c.who.map((w) => `${w.name} (${w.role}${w.span ? `, ${w.span}` : ''})`).join('; ')}` : ''}${c.points.length ? `\nPoints: ${c.points.join('; ')}` : ''}${c.sources.length ? `\nThe user's words: ${c.sources.map((s) => `"${s.quote}"`).join(' ')}` : ''}`;
 
 type Draft = Omit<ThreadProposal, 'id' | 'status' | 'createdAt'>;
+
+/** The same named person on both cards (case does not matter). */
+export const sharedPerson = (a: Card, b: Card) => (a.who ?? []).some((x) => (b.who ?? []).some((y) => x.name.toLowerCase() === y.name.toLowerCase()));
 
 /** The code checks. A link to a card that was not sent, a quote not in its card, or a diagnosis word drops that link only. */
 export function checkThreads(x: unknown, card: Card, candidates: Map<string, Card>): Draft[] | null {
@@ -128,6 +133,7 @@ export function checkThreads(x: unknown, card: Card, candidates: Map<string, Car
     if (!kind || !label || !reason) continue;
     const qa = quoteIn(card, t.quotes?.new), qb = quoteIn(other, t.quotes?.other);
     if (!qa || !qb) continue;
+    if (kind === 'person' && !sharedPerson(card, other)) continue; // a role word alone is not a person
     if (hasDiagnosis(`${label}\n${reason}`)) continue;
     out.push({ a: card.id, b: other.id, kind, label, reason, quotes: [qa, qb] });
   }

@@ -34,8 +34,8 @@ try {
     }
     if (u.includes('generateContent') && route.request().postData().includes("Void's thread finder")) {
       const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; threadCalls.push(said);
-      const other = said.match(/Other cards:\n\[([^\]]+)\] Froze in the review/)?.[1];
-      const threads = other ? [{ with: other, kind: 'person', label: 'same person: manager',
+      const other = said.match(/Other cards:\n\[([^\]]+)\] \([^)]*\) Froze in the review/)?.[1];
+      const threads = other ? [{ with: other, kind: 'pattern', label: 'same pattern: manager',
         reason: 'Both come back to her manager: "replaying what my manager said" and "My manager made the review go badly".',
         quotes: { new: 'replaying what my manager said', other: 'My manager made the review go badly' } }] : [];
       return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ threads }) }] } }] } });
@@ -149,11 +149,11 @@ try {
   await page.getByText('Board', { exact: true }).first().click(); // leaving Talk ends the session: the card is made by itself
   await page.locator('article[aria-label="Card: Can\'t sleep"]').waitFor();
   // The card started the thread job: one call, and the thread is made with no tap.
-  await page.getByRole('button', { name: 'Thread: same person: manager' }).waitFor();
+  await page.getByRole('button', { name: 'Thread: same pattern: manager' }).waitFor();
   assert.equal(threadCalls.length, 1, 'one thread call for the new card');
   assert.ok(threadCalls[0].includes('Froze in the review'), 'the existing card was offered as a candidate');
   assert.equal(await page.getByText('Void noticed').count(), 0, 'no thread waits for a yes');
-  await page.getByRole('button', { name: 'Thread: same person: manager' }).click();
+  await page.getByRole('button', { name: 'Thread: same pattern: manager' }).click();
   const panel = page.locator('section[aria-label="Selected thread"]');
   await panel.getByText('Both come back to her manager').waitFor(); // the reason, shown on the thread
   await panel.getByText('"replaying what my manager said" (Can\'t sleep)').waitFor();

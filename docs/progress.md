@@ -25,3 +25,4 @@ Newest first. One line per working session: what changed, what's next.
 - 2026-11-28: M2 (the chat) started on branch `m2-chat`. Builder setup added: CLAUDE.md, privacy and check scripts, Stop hook, features list.
 - 2026-11-19: M1 (foundation) built, 13 tests passing.
 LEARNED: Cards and threads were built as a Keep/Dismiss tray because PRD section 9 said "proposal", but the story said automatic. The rule was read too literally and the builder never asked what the user would feel. Fixed by C35 after Vikram asked.
+LEARNED: The first thread test linked 'manager' to 'manager' by the shared role word, so it looked right on one example and would have joined an old and a new manager a year later. Tests need a 'life changed' case, not only the story example.

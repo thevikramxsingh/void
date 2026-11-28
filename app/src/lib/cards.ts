@@ -10,16 +10,18 @@ import { logActivity } from './activity';
 export { findQuote };
 
 export interface Source { messageId: string; quote: string }
+/** A named person in a card, with the role and time they had in the user's life. A role word alone is never a person. */
+export interface Entity { name: string; role: string; span: string }
 export interface Tags { people: string[]; feelings: string[]; places: string[] }
 export interface Card {
   id: string; title: string; summary: string; points: string[];
   sources: Source[];        // exact words, each from a real message of the user's
-  tags: Tags; createdAt: string; updatedAt: string;
+  tags: Tags; who?: Entity[]; createdAt: string; updatedAt: string;
 }
 /** `new`: a new card. `update`: new material for targetIds[0]. `merge`: the AI thinks targetIds should become one card. */
 export interface CardProposal {
   id: string; kind: 'new' | 'update' | 'merge'; status: 'proposed'; targetIds: string[];
-  title: string; summary: string; points: string[]; sources: Source[]; tags: Tags; topic: string; createdAt: string;
+  title: string; summary: string; points: string[]; sources: Source[]; tags: Tags; who?: Entity[]; topic: string; createdAt: string;
 }
 export interface CardEdits { title: string; summary: string; points: string[] }
 
@@ -52,15 +54,34 @@ Rules:
 3. Every card needs sources: the id of a message marked "You" and an exact quote copied word for word from that message. Never quote Void.
 4. If the issue is already one of the user's cards, return kind "update" with "target" set to that card's id, and the card as it should read now. If the issue shows that two or more existing cards are really one, return kind "merge" with "merge" set to their ids. Otherwise kind "new".
 5. Tags: people (as the user names them, e.g. "manager", "Riya"), feelings (the user's own words), places.
+5b. "who": each named person in the card, as {"name": the name the user used, "role": e.g. "manager", "span": when, e.g. "old job, 2025 to 2026" or "now"}. Only people the user gave a name; never invent a name, and never use a role word as a name. A new manager is a different person from the old one.
 6. Write in the language the user used, including Hinglish.
 ${known}
-Answer with only this JSON object: {"cards": [{"kind": "new" | "update" | "merge", "target"?: string, "merge"?: string[], "title": string, "summary": string, "points": string[], "sources": [{"id": string, "quote": string}], "tags": {"people": string[], "feelings": string[], "places": string[]}}]}`;
+Answer with only this JSON object: {"cards": [{"kind": "new" | "update" | "merge", "target"?: string, "merge"?: string[], "title": string, "summary": string, "points": string[], "sources": [{"id": string, "quote": string}], "tags": {"people": string[], "feelings": string[], "places": string[]}, "who": [{"name": string, "role": string, "span": string}]}]}`;
 }
 
 const strs = (x: unknown, max: number): string[] =>
   Array.isArray(x) ? [...new Set(x.filter((s): s is string => typeof s === 'string').map((s) => s.trim()).filter(Boolean))].slice(0, max) : [];
 
 type Draft = Omit<CardProposal, 'id' | 'status' | 'topic' | 'createdAt'>;
+
+/** A person counts only if the user said the name, as a whole word, in the messages the card comes from, and it is not just a role word. */
+const saidAsWord = (name: string, text: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+
+export function entities(x: unknown, quoted: string): Entity[] {
+  if (!Array.isArray(x)) return [];
+  const out: Entity[] = [];
+  for (const e of x) {
+    const name = typeof e?.name === 'string' ? e.name.trim() : '';
+    const role = typeof e?.role === 'string' ? e.role.trim().slice(0, 40) : '';
+    const span = typeof e?.span === 'string' ? e.span.trim().slice(0, 60) : '';
+    if (!name || name.length > 40 || name.toLowerCase() === role.toLowerCase()) continue;
+    if (!saidAsWord(name, quoted)) continue;
+    if (!out.some((o) => o.name.toLowerCase() === name.toLowerCase())) out.push({ name, role, span });
+  }
+  return out;
+}
 
 /** The code checks. A card whose ids or quotes don't exist is dropped; the rest of the answer still counts. */
 export function checkCards(x: unknown, sources: Map<string, Message>, cardIds: Set<string>): Draft[] | null {
@@ -85,6 +106,8 @@ export function checkCards(x: unknown, sources: Map<string, Message>, cardIds: S
     const t = c.tags ?? {};
     const card: Draft = { kind, targetIds, title: c.title.trim(), summary: c.summary.trim(), points: strs(c.points, 12), sources: src,
       tags: { people: strs(t.people, 8), feelings: strs(t.feelings, 8), places: strs(t.places, 8) } };
+    const all = src.map((x) => sources.get(x.messageId)!.text).join('\n').toLowerCase();
+    card.who = entities(c.who, all);
     if (hasDiagnosis([card.title, card.summary, ...card.points, ...card.tags.feelings].join('\n'))) continue;
     out.push(card);
   }
@@ -152,6 +175,7 @@ export async function listCards(vault: Vault): Promise<Card[]> {
   return (await vault.list<Card>('cards')).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+const unionWho = (xs: Entity[]) => xs.filter((e, i) => xs.findIndex((o) => o.name.toLowerCase() === e.name.toLowerCase()) === i);
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 const unionSources = (a: Source[], b: Source[]) => [...a, ...b.filter((s) => !a.some((x) => x.messageId === s.messageId && x.quote === s.quote))];
 const unionTags = (a: Tags, b: Tags): Tags => ({ people: union(a.people, b.people), feelings: union(a.feelings, b.feelings), places: union(a.places, b.places) });
@@ -167,13 +191,14 @@ export async function keepProposal(vault: Vault, p: CardProposal, edits?: CardEd
   const targets = (await Promise.all(p.targetIds.map((id) => vault.get<Card>('cards', id)))).filter((c): c is Card => !!c);
   let card: Card;
   if (p.kind === 'new' || !targets.length) {
-    card = { id: rid('c'), title: e.title, summary: e.summary, points: e.points, sources: p.sources, tags: p.tags, createdAt: now, updatedAt: now };
+    card = { id: rid('c'), title: e.title, summary: e.summary, points: e.points, sources: p.sources, tags: p.tags, who: p.who ?? [], createdAt: now, updatedAt: now };
   } else {
     const [base, ...rest] = targets;
     card = { ...base, title: e.title, summary: e.summary, updatedAt: now,
       points: union(targets.reduce<string[]>((a, c) => union(a, c.points), []), e.points),
       sources: unionSources(targets.reduce<Source[]>((a, c) => unionSources(a, c.sources), []), p.sources),
-      tags: unionTags(targets.reduce<Tags>((a, c) => unionTags(a, c.tags), base.tags), p.tags) };
+      tags: unionTags(targets.reduce<Tags>((a, c) => unionTags(a, c.tags), base.tags), p.tags),
+      who: unionWho([...targets.flatMap((c) => c.who ?? []), ...(p.who ?? [])]) };
     for (const r of rest) await vault.remove('cards', r.id);
     if (rest.length) await repointThreads(vault, rest.map((r) => r.id), card.id);
   }
@@ -190,7 +215,7 @@ export async function mergeProposalInto(vault: Vault, p: CardProposal, cardId: s
   if (!base) throw new Error('No such card');
   const e = edits ?? { title: p.title, summary: p.summary, points: p.points };
   const card: Card = { ...base, updatedAt: new Date().toISOString(), points: union(base.points, e.points),
-    sources: unionSources(base.sources, p.sources), tags: unionTags(base.tags, p.tags) };
+    sources: unionSources(base.sources, p.sources), tags: unionTags(base.tags, p.tags), who: unionWho([...(base.who ?? []), ...(p.who ?? [])]) };
   await vault.put('cards', card.id, card);
   await vault.remove('proposals', p.id);
   changed();
