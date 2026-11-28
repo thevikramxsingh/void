@@ -35,3 +35,10 @@ export async function offerable(vault: Vault, people: People, now = Date.now()):
   const keep = (p?: Person) => { if (painful(p)) { held.push(p!.name); return undefined; } return p; };
   return { safe: keep(people.safe), therapist: keep(people.therapist), held };
 }
+
+/** The "still your person?" question is calm-time only: never with a heavy message from the last day on the screen. */
+export const DAY_MS = DAY;
+export function askStillYourPerson(people: People, messages: { createdAt: string; flags?: { heavy?: boolean } }[], now = Date.now()): boolean {
+  if (!needsCheck(people.safe, now)) return false;
+  return !messages.some((m) => m.flags?.heavy && now - Date.parse(m.createdAt) < DAY);
+}

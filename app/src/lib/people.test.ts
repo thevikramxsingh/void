@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase } from './store';
-import { needsCheck, offerable } from './people';
+import { askStillYourPerson, needsCheck, offerable } from './people';
 import type { Card } from './cards';
 
 beforeEach(async () => { await wipeDatabase(); });
@@ -44,5 +44,15 @@ describe('"Is Kabir still your person?"', () => {
     expect(needsCheck(kabir, now)).toBe(true);
     expect(needsCheck({ ...kabir, confirmedAt: '2027-01-15T00:00:00Z' }, now)).toBe(false);
     expect(needsCheck({ ...kabir, confirmedAt: '2026-10-01T00:00:00Z' }, now)).toBe(true);
+  });
+});
+
+describe('the check is for calm moments only', () => {
+  it('is not asked while a heavy message from the last day is on screen', () => {
+    const now = Date.parse('2027-03-01T12:00:00Z');
+    const people = { safe: kabir };
+    expect(askStillYourPerson(people, [], now)).toBe(true);
+    expect(askStillYourPerson(people, [{ createdAt: '2027-03-01T09:00:00Z', flags: { heavy: true } }], now)).toBe(false);
+    expect(askStillYourPerson(people, [{ createdAt: '2027-02-20T09:00:00Z', flags: { heavy: true } }], now)).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import { respond } from '../lib/chat';
 import { dayOf, indexMessage, searchMemory } from '../lib/memory';
 import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
-import { needsCheck, offerable, whatsappUrl } from '../lib/people';
+import { askStillYourPerson, offerable, whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
@@ -143,7 +143,7 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
         </div>
       </div>
       <CardTray vault={vault} creds={hasKey ? creds : null} />
-      {needsCheck(people.safe) && <StillYourPerson vault={vault} people={people} onPeople={onPeople} goSettings={goSettings} />}
+      {askStillYourPerson(people, msgs ?? []) && <StillYourPerson vault={vault} people={people} onPeople={onPeople} goSettings={goSettings} />}
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
         {msgs.map((m, i) => {
@@ -188,18 +188,23 @@ function StillYourPerson({ vault, people, onPeople, goSettings }: { vault: Vault
 
 /** After a heavy moment: the user's own people, drafted and ready. No helplines. Anyone named in a recent card is left out. */
 function Offer({ vault, people, goSettings }: { vault: Vault; people: People; goSettings: () => void }) {
-  const [shown, setShown] = useState<People | null>(null);
-  useEffect(() => { void offerable(vault, people).then(setShown); }, [vault, people]);
+  const [shown, setShown] = useState<{ safe?: Person; therapist?: Person; held: string[] } | null>(null);
+  const [all, setAll] = useState(false);
+  // If the check can't run, the user still gets everyone they saved: never nothing in a heavy moment.
+  useEffect(() => { void offerable(vault, people).then(setShown, () => setShown({ ...people, held: [] })); }, [vault, people]);
   if (!shown) return null;
+  const use = all ? { ...people, held: [] as string[] } : shown;
   const items: [string, Person][] = [];
-  if (shown.safe) items.push([`Talk to ${shown.safe.name}`, shown.safe]);
-  if (shown.therapist) items.push([`Message ${shown.therapist.name}`, shown.therapist]);
-  return <div className="row" style={{ margin: '8px 0 0' }}>
+  if (use.safe) items.push([`Talk to ${use.safe.name}`, use.safe]);
+  if (use.therapist) items.push([`Message ${use.therapist.name}`, use.therapist]);
+  return <div className="stack" style={{ margin: '8px 0 0' }}><div className="row">
     {items.map(([label, p]) => {
       const url = whatsappUrl(p);
       return url ? <a key={label} className="btn primary" href={url} target="_blank" rel="noreferrer noopener">{label}</a>
         : <button key={label} onClick={() => void navigator.clipboard?.writeText(p.message)} title={`Copies the message. Number: ${p.contact || 'not saved'}`}>{label} (copy message)</button>;
     })}
     {!items.length && <button onClick={goSettings}>Add someone you trust</button>}
+  </div>
+  {use.held.length > 0 && <div className="small muted">{use.held.join(' and ')} {use.held.length > 1 ? "aren't" : "isn't"} shown right now, because of what you shared recently. <button className="link small" onClick={() => setAll(true)}>Show anyway</button></div>}
   </div>;
 }
