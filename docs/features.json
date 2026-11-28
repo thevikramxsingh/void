@@ -1,11 +1,12 @@
 {
-  "note": "One entry per PRD feature. Only change 'passes' and fill in 'test'. 'test' names the file and the exact test title that proves the PRD 'Done when' line (docs/prd.md section 8). Write the test first, then the code. scripts/check-features.mjs enforces this. A feature may pass only when its test exists, and only after every earlier milestone passes.",
+  "note": "One entry per PRD feature. Only change 'passes' and fill in 'test'. 'test' names the file and the exact test title that proves the PRD 'Done when' line (docs/prd.md section 8). Write the test first, then the code. scripts/check-features.mjs enforces this. A feature may pass only when its test exists, and only after every earlier milestone passes. Two marks per feature (decision C39): 'passes' is the BUILT mark (its test passes with the AI mocked and the reviewer passed; the milestone-order guard applies to it) and 'proven' is the PROVEN mark (the quality rubric and a real-model story-walker run pass). 'proven' may be true only if 'passes' is true.",
   "features": [
     {
       "id": "F1",
       "name": "Welcome and setup",
       "milestone": "M1",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/e2e/harness.mjs",
         "match": "Get started"
@@ -16,6 +17,7 @@
       "name": "Bring your own key",
       "milestone": "M1",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/src/lib/store.test.ts",
         "match": "accepts a good key"
@@ -26,6 +28,7 @@
       "name": "Demo mode",
       "milestone": "M1",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/src/lib/demo.test.ts",
         "match": "demo data never touches real storage"
@@ -36,6 +39,7 @@
       "name": "Lock, backup, restore and delete",
       "milestone": "M1",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/src/lib/store.test.ts",
         "match": "restores into an empty browser"
@@ -46,6 +50,7 @@
       "name": "Inquisitive chat",
       "milestone": "M2",
       "passes": false,
+      "proven": false,
       "test": {
         "file": "app/evals/real-ai.eval.ts",
         "match": "8 of 10 replies are one specific question"
@@ -56,6 +61,7 @@
       "name": "Void steps back (heavy moments)",
       "milestone": "M2",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/src/lib/heavy.test.ts",
         "match": "catches all 20 test phrases"
@@ -66,6 +72,7 @@
       "name": "Conversation memory",
       "milestone": "M2",
       "passes": true,
+      "proven": true,
       "test": {
         "file": "app/evals/real-ai.eval.ts",
         "match": "what did I say about sleep last month?"
@@ -76,6 +83,7 @@
       "name": "Voice notes",
       "milestone": "M3",
       "passes": false,
+      "proven": false,
       "test": {
         "file": "app/src/lib/voice.test.ts",
         "match": "a WhatsApp .opus voice note becomes a draft transcript, and nothing is saved before the user confirms"
@@ -86,6 +94,7 @@
       "name": "Cards",
       "milestone": "M3",
       "passes": false,
+      "proven": false,
       "test": {
         "file": "app/src/lib/cards.test.ts",
         "match": "every card links back to the exact messages it came from, and no card is created without a Keep"
@@ -96,6 +105,7 @@
       "name": "Threads board",
       "milestone": "M3",
       "passes": false,
+      "proven": false,
       "test": {
         "file": "app/evals/real-ai.eval.ts",
         "match": "F10: Meera's manager fight and her sleep trouble get linked, with the reason shown on the thread"
@@ -106,6 +116,7 @@
       "name": "Versioned STAR brief",
       "milestone": "M4",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -113,6 +124,7 @@
       "name": "PDF and sharing",
       "milestone": "M4",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -120,6 +132,7 @@
       "name": "Chapters and episodes",
       "milestone": "M5",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -127,6 +140,7 @@
       "name": "Formative moments",
       "milestone": "M5",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -134,6 +148,7 @@
       "name": "Two story views",
       "milestone": "M5",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -141,6 +156,7 @@
       "name": "Overthinking and low-mood detection",
       "milestone": "M6",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -148,6 +164,7 @@
       "name": "This helped last time",
       "milestone": "M6",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -155,6 +172,7 @@
       "name": "Wins flash",
       "milestone": "M6",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -162,6 +180,7 @@
       "name": "Habit tracker",
       "milestone": "M6",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -169,6 +188,7 @@
       "name": "Safe-space person and the 8-minute nudge",
       "milestone": "M7",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -176,6 +196,7 @@
       "name": "Booster sessions and pings",
       "milestone": "M7",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -183,6 +204,7 @@
       "name": "Just talk to your therapist?",
       "milestone": "M7",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -190,6 +212,7 @@
       "name": "Session tracker and trends",
       "milestone": "M8",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -197,6 +220,7 @@
       "name": "Records hub",
       "milestone": "M8",
       "passes": false,
+      "proven": false,
       "test": null
     },
     {
@@ -204,6 +228,7 @@
       "name": "Preferences vs what works",
       "milestone": "M8",
       "passes": false,
+      "proven": false,
       "test": null
     }
   ]

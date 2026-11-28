@@ -4,6 +4,7 @@
 //  2. A feature may be passes:true only if its test file exists and contains the named test title.
 //  3. Milestones are ordered: a feature in M(n) may pass only if every feature in earlier milestones passes.
 //     (This is what stops M3 work from being marked done while M2 is unfinished.)
+//  3b. Two marks (decision C39): `passes` is "built", `proven` is "proven". proven may be true only if passes is true.
 //  4. Against the base branch (BASE, default origin/main): no feature removed, and id/name/milestone never edited.
 import { readFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -26,6 +27,10 @@ for (const f of feats) {
   }
 }
 for (const f of feats) {
+  if (f.proven !== undefined && typeof f.proven !== 'boolean') errs.push(`${f.id}: "proven" must be true or false`);
+  if (f.proven && !f.passes) errs.push(`${f.id}: proven is true but passes (built) is not`);
+}
+for (const f of feats) {
   if (!f.passes) continue;
   const blocker = feats.find((g) => ms(g) < ms(f) && !g.passes);
   if (blocker) errs.push(`${f.id} (M${ms(f)}) passes while ${blocker.id} (M${ms(blocker)}) does not`);
@@ -41,4 +46,4 @@ try {
 } catch { /* no base to compare with (first run, or shallow clone): skip */ }
 
 if (errs.length) { console.error('check-features:\n  ' + errs.join('\n  ')); process.exit(1); }
-console.error(`check-features: ok (${feats.filter((f) => f.passes).length}/${feats.length} pass)`);
+console.error(`check-features: ok (built ${feats.filter((f) => f.passes).length}/${feats.length}, proven ${feats.filter((f) => f.proven).length}/${feats.length})`);

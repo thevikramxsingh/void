@@ -9,7 +9,7 @@ You are building ONE feature of Void. Follow this routine exactly. Do not ask Vi
 4. Build the smallest change that makes it pass. Reuse the shared plumbing (job runner, proposal tray, vault, memory index). Add no dependency unless you log why in `docs/decisions.md`.
 5. If the feature has screens, drive them in a real browser (`cd app && npm run e2e`, add a step for this feature). Unit tests alone are not enough for anything the user sees.
 6. Run `./scripts/check.sh`. It must pass.
-7. Only if the test shows the Done-when line, set `"passes": true` for this one feature. If the line needs a real AI model or a human to prove (the PRD says so), leave it false and write why in progress.md.
+7. Only if the test shows the Done-when line, set `"passes": true` (built) for this one feature, and `"proven": true` only if nothing about it needs a real AI model or a human to prove. If the line needs a real AI model or a human to prove (the PRD says so), leave `passes` false for now and write why in progress.md (decision C39 may change this).
 8. Append one line to `docs/progress.md` (newest first): what changed, what is next, what is blocked.
 9. Log every technical call in `docs/decisions.md`, one line each: the choice, the reason, the alternative you rejected, the drawback. Write anything that went wrong or surprised you as a `LEARNED:` line in `docs/progress.md` (what happened, root cause, what changed).
 10. Commit with a clear message. A commit that starts with "fix" needs `Root cause:`, `Not a band-aid because:`, `Alternatives:` in the body.
