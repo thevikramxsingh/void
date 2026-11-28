@@ -61,7 +61,7 @@
       "name": "Void steps back (heavy moments)",
       "milestone": "M2",
       "passes": true,
-      "proven": true,
+      "proven": false,
       "test": {
         "file": "app/src/lib/heavy.test.ts",
         "match": "catches all 20 test phrases"
