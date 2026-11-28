@@ -27,8 +27,9 @@ git rev-parse --verify -q "$BRANCH" >/dev/null && git checkout -q "$BRANCH" || g
 BUILD_TOOLS=(--permission-mode acceptEdits --allowedTools 'Bash(npm:*)' 'Bash(npx:*)' 'Bash(node:*)' 'Bash(./scripts/*)' 'Bash(git add:*)' 'Bash(git commit:*)' 'Bash(git status:*)' 'Bash(git diff:*)' 'Bash(git log:*)' 'Bash(ls:*)' 'Bash(cat:*)' 'Bash(grep:*)' --disallowedTools 'Bash(git push:*)' 'Bash(gh:*)' 'Bash(git checkout:*)' 'Bash(git reset:*)' 'Bash(rm -rf:*)')
 REVIEW_TOOLS=(--agent reviewer --permission-mode dontAsk --allowedTools 'Read' 'Grep' 'Glob' 'Bash(git diff:*)' 'Bash(git log:*)' 'Bash(git show:*)' 'Bash(./scripts/*)' 'Bash(npm test:*)' 'Bash(cat:*)')
 
+SKIP="${SKIP:-}"
 while :; do
-  next=$(node scripts/next-feature.mjs "$M")
+  next=$(SKIP="$SKIP" node scripts/next-feature.mjs "$M")
   [ "$next" = "none" ] && { echo "run-milestone: all $M features pass."; break; }
   id=$(echo "$next" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).id')
   echo "=== $id: building ==="
@@ -38,8 +39,12 @@ YOUR FEATURE: $next" "${BUILD_TOOLS[@]}" "${BUDGET[@]}" || { echo "run-milestone
   if [ -n "$(git status --porcelain)" ]; then echo "run-milestone: $id left uncommitted changes. Stopping." >&2; break; fi
   echo "=== $id: review ==="
   out=$(timeout "$TO" claude -p "Review feature $id. Commits: git log origin/main..HEAD." "${REVIEW_TOOLS[@]}" "${BUDGET[@]}") ; echo "$out"
-  echo "$out" | tail -3 | grep -q '^VERDICT: PASS' && { echo "$id accepted."; \
-      still=$(node -e "console.log(require('./docs/features.json').features.find(f=>f.id==='$id').passes)"); [ "$still" = "true" ] || { echo "$id not marked passing (blocked on something only Vikram can do, see docs/progress.md). Stopping."; break; }; continue; }
+  accept() { # reviewer passed $id. If the feature stays open on purpose (needs a real model or a human), skip it from now on and carry on.
+    echo "$id accepted."
+    still=$(node -e "console.log(require('./docs/features.json').features.find(f=>f.id==='$id').passes)")
+    [ "$still" = "true" ] || { echo "$id accepted but left open on purpose (see docs/progress.md). Moving on."; SKIP="$SKIP $id"; }
+  }
+  echo "$out" | tail -3 | grep -q '^VERDICT: PASS' && { accept; continue; }
   echo "=== $id: reviewer said FAIL, one repair attempt ==="
   timeout "$TO" claude -p "$(cat docs/runner-prompt.md)
 
@@ -47,6 +52,7 @@ The reviewer rejected $id. Repair it at the root cause, then commit. Reviewer re
 $out" "${BUILD_TOOLS[@]}" "${BUDGET[@]}" || break
   out=$(timeout "$TO" claude -p "Re-review feature $id after a repair. Commits: git log origin/main..HEAD." "${REVIEW_TOOLS[@]}" "${BUDGET[@]}"); echo "$out"
   echo "$out" | tail -3 | grep -q '^VERDICT: PASS' || { echo "run-milestone: $id still rejected. Stopping; see report above and docs/progress.md." >&2; break; }
+  accept
 done
 
 ./scripts/check.sh && echo "run-milestone: milestone branch $BRANCH ready. Push it and open a pull request (the first one is yours to merge)."
