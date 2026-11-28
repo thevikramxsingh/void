@@ -6,7 +6,7 @@ import { respond } from '../lib/chat';
 import { dayOf, indexMessage, searchMemory } from '../lib/memory';
 import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
-import { askStillYourPerson, offerable, whatsappUrl } from '../lib/people';
+import { askStillYourPerson, whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
@@ -152,7 +152,7 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
             {(!prev || prev.day !== m.day) && <div className="daymark small muted">{m.day === dayOf(new Date()) ? 'Today' : m.day}</div>}
             {prev && prev.topic !== m.topic && <div className="daymark small muted">New topic</div>}
             <div id={`m-${m.id}`} className={`bubble ${m.role === 'user' ? 'you' : ''} ${focus === m.id ? 'focused' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
-            {m.role === 'void' && m.flags?.heavy && <Offer vault={vault} people={people} goSettings={goSettings} />}
+            {m.role === 'void' && m.flags?.heavy && <Offer people={people} goSettings={goSettings} />}
           </div>;
         })}
         {busy && <div className="muted small" role="status">Void is thinking…</div>}
@@ -186,25 +186,19 @@ function StillYourPerson({ vault, people, onPeople, goSettings }: { vault: Vault
     <div className="row"><button onClick={() => void yes()}>Yes, still</button><button onClick={goSettings}>Change who</button></div></section>;
 }
 
-/** After a heavy moment: the user's own people, drafted and ready. No helplines. Anyone named in a recent card is left out. */
-function Offer({ vault, people, goSettings }: { vault: Vault; people: People; goSettings: () => void }) {
-  const [shown, setShown] = useState<{ safe?: Person; therapist?: Person; held: string[] } | null>(null);
-  const [all, setAll] = useState(false);
-  // If the check can't run, the user still gets everyone they saved: never nothing in a heavy moment.
-  useEffect(() => { void offerable(vault, people).then(setShown, () => setShown({ ...people, held: [] })); }, [vault, people]);
-  if (!shown) return null;
-  const use = all ? { ...people, held: [] as string[] } : shown;
+/** After a heavy moment: the user's own people, drafted and ready. No helplines.
+ *  Holding back a person named in a recent card (`offerable` in lib/people.ts) is built and tested but NOT wired in yet:
+ *  it needs a line telling the user who was left out, and wording for a heavy moment is Vikram's call (open decision in progress.md). */
+function Offer({ people, goSettings }: { people: People; goSettings: () => void }) {
   const items: [string, Person][] = [];
-  if (use.safe) items.push([`Talk to ${use.safe.name}`, use.safe]);
-  if (use.therapist) items.push([`Message ${use.therapist.name}`, use.therapist]);
-  return <div className="stack" style={{ margin: '8px 0 0' }}><div className="row">
+  if (people.safe) items.push([`Talk to ${people.safe.name}`, people.safe]);
+  if (people.therapist) items.push([`Message ${people.therapist.name}`, people.therapist]);
+  return <div className="row" style={{ margin: '8px 0 0' }}>
     {items.map(([label, p]) => {
       const url = whatsappUrl(p);
       return url ? <a key={label} className="btn primary" href={url} target="_blank" rel="noreferrer noopener">{label}</a>
         : <button key={label} onClick={() => void navigator.clipboard?.writeText(p.message)} title={`Copies the message. Number: ${p.contact || 'not saved'}`}>{label} (copy message)</button>;
     })}
     {!items.length && <button onClick={goSettings}>Add someone you trust</button>}
-  </div>
-  {use.held.length > 0 && <div className="small muted">{use.held.join(' and ')} {use.held.length > 1 ? "aren't" : "isn't"} shown right now, because of what you shared recently. <button className="link small" onClick={() => setAll(true)}>Show anyway</button></div>}
   </div>;
 }
