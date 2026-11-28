@@ -161,3 +161,13 @@ function Change({ p, targets }: { p: CardProposal; targets: Card[] }) {
 function Quotes({ sources }: { sources: CardProposal['sources'] }) {
   return <ul className="quotes small muted">{sources.map((s) => <li key={s.messageId + s.quote}>"{s.quote}"</li>)}</ul>;
 }
+
+/** "Your story so far": the newest cards, right inside Talk, so nothing needs a trip to the Board. */
+export function StorySoFar({ vault }: { vault: Vault }) {
+  const { cards } = useBoardData(vault);
+  if (!cards.length) return null;
+  return <section className="stack" aria-label="Your story so far">
+    <b>Your story so far</b>
+    <ul className="small">{cards.slice(0, 3).map((c) => <li key={c.id}><b>{c.title}</b>{c.summary ? `: ${c.summary}` : ''}</li>)}</ul>
+  </section>;
+}

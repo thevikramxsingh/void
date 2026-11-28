@@ -43,6 +43,11 @@ export async function pendingMessages(vault: Vault, topic: string): Promise<Mess
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
+/** A card run is due mid-talk after a long message, or when 3 messages are waiting, so cards appear while the user is still in Talk. */
+export const LONG_MESSAGE = 200, BATCH = 3;
+export const cardRunDue = (pending: Pick<Message, 'role' | 'text' | 'flags'>[]): boolean =>
+  pending.length >= BATCH || pending.some((m) => m.role === 'user' && !m.flags?.heavy && m.text.length >= LONG_MESSAGE);
+
 export function buildCardSystem(cards: Pick<Card, 'id' | 'title' | 'summary'>[]): string {
   const known = cards.length
     ? `Cards the user already keeps (id: title. summary):\n${cards.map((c) => `- ${c.id}: ${c.title}. ${c.summary.slice(0, 200)}`).join('\n')}`

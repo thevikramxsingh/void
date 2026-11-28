@@ -30,22 +30,21 @@ try {
   };
   const cardVisible = () => page.locator('article[aria-label^="Card:"]').first().waitFor();
 
-  // The user's story: talk, then look for what Void made, with no instructions. A person looks at the Board.
+  // The user's story: talk, and watch. Cards and links appear inside Talk by themselves (a long message or every 3 messages
+  // starts the card job), so the goal is the taps between sending a message and seeing what Void made.
   const first = await say(MEERA.first);
   await shot('talk');
-  await page.getByText('Board', { exact: true }).first().click();
-  await cardVisible();
+  await page.locator('section[aria-label="Your story so far"]', { hasText: MEERA.cards[0] }).waitFor();
   const firstCard = (await taps()) - first.after;
-  const afterCard = await taps();
   await shot('first-card');
 
-  await page.getByText('Talk', { exact: true }).first().click();
   const second = await say(MEERA.second);
+  await page.getByText(/Linked ".*" and ".*": same pattern/).waitFor();
+  const firstThread = (await taps()) - second.after;
+  await shot('first-thread');
+  // The Board shows the same story, for anyone who wants the whole picture.
   await page.getByText('Board', { exact: true }).first().click();
   await page.getByRole('button', { name: `Thread: ${MEERA.thread}` }).waitFor();
-  // Every tap from seeing the first card to seeing the thread counts, including the way back to Talk. Only the sending Enter does not.
-  const firstThread = ((await taps()) - second.after) + (second.before - afterCard);
-  await shot('first-thread');
   for (const title of MEERA.cards) await page.locator(`article[aria-label="Card: ${title}"]`).waitFor();
 
   const got = { firstCard, firstThread };
