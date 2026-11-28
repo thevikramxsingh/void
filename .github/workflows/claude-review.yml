@@ -22,7 +22,7 @@ jobs:
       - name: Skip when no secret is set
         if: env.API_KEY == '' && env.OAUTH == ''
         run: echo "No Claude secret set. Skipping review."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.API_KEY != '' || env.OAUTH != ''
         with:
           fetch-depth: 1
