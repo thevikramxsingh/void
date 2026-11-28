@@ -6,21 +6,21 @@ import { respond } from '../lib/chat';
 import { dayOf, indexMessage, searchMemory } from '../lib/memory';
 import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
-import { askStillYourPerson, whatsappUrl } from '../lib/people';
+import { whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
 import { cardRunDue, extractCards, pendingMessages } from '../lib/cards';
 import { CardTray, StorySoFar } from './Cards';
 
-interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; onPeople: (p: People) => void; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
+interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
 const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const newTopic = () => `t-${rid()}`;
 /** A session ends when the user leaves Talk, starts a new topic, or is idle this long (agent plan 3.1). */
 const IDLE_MS = 10 * 60 * 1000;
 
-export function Talk({ vault, settings, profile, people, onPeople, goSettings, onSettings, focus }: Props) {
+export function Talk({ vault, settings, profile, people, goSettings, onSettings, focus }: Props) {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [topic, setTopic] = useState(newTopic);
   const [text, setText] = useState('');
@@ -146,7 +146,6 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
       </div>
       <CardTray vault={vault} creds={hasKey ? creds : null} />
       <StorySoFar vault={vault} />
-      {askStillYourPerson(people, msgs ?? []) && <StillYourPerson vault={vault} people={people} onPeople={onPeople} goSettings={goSettings} />}
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
         {msgs.map((m, i) => {
@@ -181,17 +180,7 @@ export function Talk({ vault, settings, profile, people, onPeople, goSettings, o
   );
 }
 
-/** A calm check, never shown in a heavy moment: people change, so ask every few months. */
-function StillYourPerson({ vault, people, onPeople, goSettings }: { vault: Vault; people: People; onPeople: (p: People) => void; goSettings: () => void }) {
-  const p = people.safe!;
-  const yes = async () => { const next = { ...people, safe: { ...p, confirmedAt: new Date().toISOString() } }; await vault.put('people', 'main', next); onPeople(next); };
-  return <section className="tray stack" aria-label="Check your people"><div className="small">Is {p.name} still your person to reach out to?</div>
-    <div className="row"><button onClick={() => void yes()}>Yes, still</button><button onClick={goSettings}>Change who</button></div></section>;
-}
-
-/** After a heavy moment: the user's own people, drafted and ready. No helplines.
- *  Holding back a person named in a recent card (`offerable` in lib/people.ts) is built and tested but NOT wired in yet:
- *  it needs a line telling the user who was left out, and wording for a heavy moment is Vikram's call (open decision in progress.md). */
+/** After a heavy moment: the user's own people, drafted and ready. No helplines. */
 function Offer({ people, goSettings }: { people: People; goSettings: () => void }) {
   const items: [string, Person][] = [];
   if (people.safe) items.push([`Talk to ${people.safe.name}`, people.safe]);
