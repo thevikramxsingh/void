@@ -126,7 +126,7 @@ function PersonForm({ title, person, fallback, onSave, onClear }: { title: strin
     <input type="text" aria-label={`${title} name`} placeholder="Name" value={name} onChange={(e) => { setName(e.target.value); setSaved(false); }} />
     <input type="text" aria-label={`${title} WhatsApp or phone number`} placeholder="WhatsApp or phone number, with country code" value={contact} onChange={(e) => { setContact(e.target.value); setSaved(false); }} />
     <input type="text" aria-label={`${title} message`} value={message} onChange={(e) => { setMessage(e.target.value); setSaved(false); }} />
-    <div className="row"><button className="primary" disabled={!name.trim()} onClick={() => { onSave({ name: name.trim(), contact: contact.trim(), message: message.trim() || fallback, confirmedAt: new Date().toISOString() }); setSaved(true); }}>Save</button>
+    <div className="row"><button className="primary" disabled={!name.trim()} onClick={() => { onSave({ name: name.trim(), contact: contact.trim(), message: message.trim() || fallback }); setSaved(true); }}>Save</button>
       {person && <button className="link" onClick={() => { onClear(); setName(''); setContact(''); setMessage(fallback); }}>Remove</button>}
       <span className="small ok" aria-live="polite">{saved ? 'Saved' : ''}</span></div></div>;
 }
