@@ -1,4 +1,4 @@
-// OPT-IN real-model check for F5 (inquisitive chat) and F7 (conversation memory). NOT part of `npm test` or CI.
+// OPT-IN real-model check for F5 (inquisitive chat), F7 (conversation memory) and F10 (threads). NOT part of `npm test` or CI.
 // Run:  GEMINI_API_KEY=... npm run eval:real     (free-tier key is fine; every text below is made up)
 // The key is read from the environment only. It is never printed, written or committed.
 // Writes a plain report (made-up text and scores only) to evals/last-run.md, which is git-ignored.
@@ -10,6 +10,8 @@ import { cosine, indexMessage, MIN_COSINE, searchMemory } from '../src/lib/memor
 import { embedTexts, MODELS } from '../src/lib/providers';
 import type { Creds } from '../src/lib/jobs';
 import type { Message } from '../src/lib/types';
+import type { Card } from '../src/lib/cards';
+import { linkCard } from '../src/lib/threads';
 
 const KEY = process.env.GEMINI_API_KEY ?? '';
 // The free tier allows only about 20 chat requests per model per day, so a full run can need a second model: EVAL_CHAT_MODEL=<name> overrides it for this run only.
@@ -126,6 +128,24 @@ describe.skipIf(!KEY)('real model check (opt-in)', () => {
     const f = (xs: number[]) => xs.map((x) => x.toFixed(2)).sort().join(' ');
     log(`\n## Threshold evidence\nrelated:   ${f(rel)}  (min ${Math.min(...rel).toFixed(3)})\nunrelated: ${f(unrel)}  (max ${Math.max(...unrel).toFixed(3)})\ncurrent MIN_COSINE ${MIN_COSINE}`);
     expect(rel.length).toBeGreaterThan(0);
+  }, 300000);
+
+  it("F10: Meera's manager fight and her sleep trouble get linked, with the reason shown on the thread", async () => {
+    const vault = await createVault('correct horse battery');
+    const card = (id: string, title: string, summary: string, points: string[], quote: string, people: string[]): Card =>
+      ({ id, title, summary, points, sources: [{ messageId: `m-${id}`, quote }], tags: { people, feelings: [], places: [] }, createdAt: '2026-11-20T10:00:00.000Z', updatedAt: '2026-11-20T10:00:00.000Z' });
+    const fight = card('c-fight', 'The fight with my manager', 'My manager shouted at me in front of the whole team and I just stood there.', ['I could not say anything back'],
+      'My manager shouted at me in front of the whole team today', ['manager']);
+    const flat = card('c-flat', 'Moving flats', 'Nothing is packed and the move is next week.', ['I sit on the floor and scroll'], 'Moving flats next week and nothing is packed', []);
+    const sleep = card('c-sleep', "Can't sleep", 'Lying awake at 3 am most nights since the fight.', ['replaying what my manager said'],
+      'I keep lying awake at 3 am replaying what my manager said', ['manager']);
+    for (const c of [fight, flat, sleep]) await vault.put('cards', c.id, c);
+    const proposals = await linkCard(vault, creds, sleep.id);
+    log(`\n## F10 (chat model ${MODELS.gemini.chat})\n${proposals.map((p) => `${p.a} <-> ${p.b}: ${p.label}\n   reason: ${p.reason}\n   quotes: "${p.quotes[0]}" / "${p.quotes[1]}"`).join('\n') || 'no threads'}`);
+    const toFight = proposals.find((p) => p.b === fight.id);
+    expect(toFight).toBeTruthy();
+    expect(toFight!.reason.length).toBeGreaterThan(10);
+    expect(proposals.some((p) => p.b === flat.id)).toBe(false);
   }, 300000);
 
   it('writes the report', () => { writeFileSync(new URL('./last-run.md', import.meta.url), report.join('\n') + '\n'); });

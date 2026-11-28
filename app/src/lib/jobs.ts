@@ -23,4 +23,14 @@ export async function runJson<T>(creds: Creds, system: string, turns: Turn[], va
 const DIAGNOSIS = /\b(depress(ed|ion|ive)|bipolar|ptsd|adhd|ocd|schizo\w*|borderline|anxiety disorder|panic disorder|diagnos\w*)\b/i;
 export const hasDiagnosis = (text: string): boolean => DIAGNOSIS.test(text);
 
+/** Code check shared by every job that quotes the user (cards, threads): finds the quote in the text, ignoring case,
+ *  spacing and punctuation, and returns the text's own exact words, or null if the words are not there. */
+export function findQuote(text: string, quote: string): string | null {
+  const words = quote.split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
+  if (!words.length) return null;
+  const esc = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]"));
+  const m = text.match(new RegExp(`(?<![\\p{L}\\p{N}])${esc.join("[^\\p{L}\\p{N}'’]+")}(?![\\p{L}\\p{N}])`, 'iu'));
+  return m ? m[0] : null;
+}
+
 export { ProviderError };

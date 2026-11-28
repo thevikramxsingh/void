@@ -1,38 +1,54 @@
 import { useEffect, useState } from 'react';
 import type { Vault } from '../lib/store';
-import type { Message } from '../lib/types';
+import type { Creds } from '../lib/jobs';
 import { cardEvents, dismissProposal, keepProposal, listCards, listProposals, mergeProposalInto, type Card, type CardEdits, type CardProposal } from '../lib/cards';
+import { dismissThreadProposal, keepThreadProposal, listThreadProposals, listThreads, threadEvents, type Thread, type ThreadProposal } from '../lib/threads';
 import { Tray } from './Tray';
 
-/** Proposals and cards, kept fresh when a background card run, a Keep or a Dismiss changes them. */
-function useCards(vault: Vault) {
+/** Cards, threads and their proposals, kept fresh when a background run, a Keep or a Dismiss changes them. */
+export function useBoardData(vault: Vault) {
   const [proposals, setProposals] = useState<CardProposal[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+  const [threads, setThreads] = useState<Thread[]>([]);
+  const [threadProposals, setThreadProposals] = useState<ThreadProposal[]>([]);
   const [failed, setFailed] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const load = () => Promise.all([listProposals(vault), listCards(vault)]).then(([p, c]) => { if (live) { setProposals(p); setCards(c); } });
+    const load = () => Promise.all([listProposals(vault), listCards(vault), listThreads(vault), listThreadProposals(vault)])
+      .then(([p, c, t, tp]) => { if (live) { setProposals(p); setCards(c); setThreads(t); setThreadProposals(tp); } });
     const onFail = () => setFailed(true);
+    const onLinkFail = () => setLinkFailed(true);
     const onChange = () => { setFailed(false); void load(); };
+    const onThreads = () => { setLinkFailed(false); void load(); };
     void load();
     cardEvents.addEventListener('change', onChange); cardEvents.addEventListener('failed', onFail);
-    return () => { live = false; cardEvents.removeEventListener('change', onChange); cardEvents.removeEventListener('failed', onFail); };
+    threadEvents.addEventListener('change', onThreads); threadEvents.addEventListener('failed', onLinkFail);
+    return () => {
+      live = false;
+      cardEvents.removeEventListener('change', onChange); cardEvents.removeEventListener('failed', onFail);
+      threadEvents.removeEventListener('change', onThreads); threadEvents.removeEventListener('failed', onLinkFail);
+    };
   }, [vault]);
-  return { proposals, cards, failed };
+  return { proposals, cards, threads, threadProposals, failed, linkFailed };
 }
 
-export function CardTray({ vault }: { vault: Vault }) {
-  const { proposals, cards, failed } = useCards(vault);
+/** The one tray for everything Void proposes here: cards (F9) and threads between cards (F10). */
+export function CardTray({ vault, creds }: { vault: Vault; creds: Creds | null }) {
+  const { proposals, cards, threadProposals, failed, linkFailed } = useBoardData(vault);
+  const notes = [failed && "Void couldn't look for cards this time. It will try again after your next talk.",
+    linkFailed && "Void couldn't look for links between cards this time. It will try again when you open the Board."].filter(Boolean).join(' ');
   return (
-    <Tray count={proposals.length} note={failed ? "Void couldn't look for cards this time. It will try again after your next talk." : undefined}>
-      {proposals.map((p) => <ProposalItem key={p.id} vault={vault} p={p} cards={cards} />)}
+    <Tray count={proposals.length + threadProposals.length} note={notes || undefined}>
+      {proposals.map((p) => <ProposalItem key={p.id} vault={vault} p={p} cards={cards} creds={creds} />)}
+      {threadProposals.map((p) => <ThreadProposalItem key={p.id} vault={vault} p={p} cards={cards} />)}
     </Tray>
   );
 }
 
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
-function ProposalItem({ vault, p, cards }: { vault: Vault; p: CardProposal; cards: Card[] }) {
+function ProposalItem({ vault, p, cards, creds }: { vault: Vault; p: CardProposal; cards: Card[]; creds: Creds | null }) {
   const [edit, setEdit] = useState<CardEdits | null>(null);
   const [merging, setMerging] = useState(false);
   const [into, setInto] = useState('');
@@ -65,12 +81,39 @@ function ProposalItem({ vault, p, cards }: { vault: Vault; p: CardProposal; card
       {err && <div className="err small" role="alert">{err}</div>}
       <div className="row">
         {merging
-          ? <><button className="primary" disabled={!into || busy} onClick={() => void act(() => mergeProposalInto(vault, p, into, edit ? { ...shown, points: lines(shown.points.join('\n')) } : undefined))}>Merge</button>
+          ? <><button className="primary" disabled={!into || busy} onClick={() => void act(() => mergeProposalInto(vault, p, into, edit ? { ...shown, points: lines(shown.points.join('\n')) } : undefined, creds))}>Merge</button>
             <button disabled={busy} onClick={() => setMerging(false)}>Back</button></>
-          : <><button className="primary" disabled={busy || !shown.title.trim()} onClick={() => void act(() => keepProposal(vault, p, edit ? { title: shown.title.trim(), summary: shown.summary.trim(), points: lines(shown.points.join('\n')) } : undefined))}>Keep</button>
+          : <><button className="primary" disabled={busy || !shown.title.trim()} onClick={() => void act(() => keepProposal(vault, p, edit ? { title: shown.title.trim(), summary: shown.summary.trim(), points: lines(shown.points.join('\n')) } : undefined, creds))}>Keep</button>
             {!edit && <button disabled={busy} onClick={() => setEdit({ title: p.title, summary: p.summary, points: p.points })}>Edit</button>}
             {cards.length > 0 && <button disabled={busy} onClick={() => setMerging(true)}>Merge with a card</button>}
             <button disabled={busy} onClick={() => void act(() => dismissProposal(vault, p.id))}>Dismiss</button></>}
+      </div>
+    </article>
+  );
+}
+
+/** A proposed thread: what links the two cards, why, and the words from each card. Kept only on Keep. */
+function ThreadProposalItem({ vault, p, cards }: { vault: Vault; p: ThreadProposal; cards: Card[] }) {
+  const [label, setLabel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const title = (id: string) => cards.find((c) => c.id === id)?.title ?? 'a card';
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setErr('');
+    try { await fn(); } catch { setErr("Void couldn't save this. Try again."); setBusy(false); }
+  };
+  return (
+    <article className="item proposal stack" aria-label={`Proposed thread: ${p.label}`}>
+      <div className="small muted">A thread between "{title(p.a)}" and "{title(p.b)}"</div>
+      {label === null ? <h3>{p.label}</h3>
+        : <input type="text" aria-label="Thread label" value={label} onChange={(e) => setLabel(e.target.value)} />}
+      <p>{p.reason}</p>
+      <ul className="quotes small muted"><li>"{p.quotes[0]}" ({title(p.a)})</li><li>"{p.quotes[1]}" ({title(p.b)})</li></ul>
+      {err && <div className="err small" role="alert">{err}</div>}
+      <div className="row">
+        <button className="primary" disabled={busy || (label !== null && !label.trim())} onClick={() => void act(() => keepThreadProposal(vault, p, label ?? undefined))}>Keep</button>
+        {label === null && <button disabled={busy} onClick={() => setLabel(p.label)}>Edit</button>}
+        <button disabled={busy} onClick={() => void act(() => dismissThreadProposal(vault, p.id))}>Dismiss</button>
       </div>
     </article>
   );
@@ -91,40 +134,4 @@ function Change({ p, targets }: { p: CardProposal; targets: Card[] }) {
 
 function Quotes({ sources }: { sources: CardProposal['sources'] }) {
   return <ul className="quotes small muted">{sources.map((s) => <li key={s.messageId + s.quote}>"{s.quote}"</li>)}</ul>;
-}
-
-/** Board for now: the kept cards, each with its whole story and a link back to every message it came from. The threads board (F10) builds on this. */
-export function Board({ vault, onOpenMessage }: { vault: Vault; onOpenMessage: (id: string) => void }) {
-  const { cards } = useCards(vault);
-  const [msgs, setMsgs] = useState<Map<string, Message>>(new Map());
-  const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => { vault.list<Message>('messages').then((all) => setMsgs(new Map(all.map((m) => [m.id, m])))); }, [vault, cards]);
-
-  return (
-    <div className="stack">
-      <h1>Board</h1>
-      <CardTray vault={vault} />
-      {!cards.length && <p className="muted">Your cards will show up here. After you talk, Void suggests cards, and you choose which to keep.</p>}
-      {cards.map((c) => (
-        <article key={c.id} className="item stack" aria-label={`Card: ${c.title}`}>
-          <h3>{c.title}</h3>
-          <p>{c.summary}</p>
-          {c.points.length > 0 && <ul className="small">{c.points.map((x) => <li key={x}>{x}</li>)}</ul>}
-          {[...c.tags.people, ...c.tags.feelings, ...c.tags.places].length > 0 &&
-            <div className="small muted">{[...c.tags.people, ...c.tags.feelings, ...c.tags.places].join(' · ')}</div>}
-          <button className="link small" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Hide the whole story' : 'The whole story'}</button>
-          {open === c.id && <ol className="story stack">
-            {[...new Set(c.sources.map((s) => s.messageId))].map((id) => {
-              const m = msgs.get(id);
-              return <li key={id}>
-                {m ? <><div className="small muted">{m.day}{m.source !== 'typed' ? ' · voice note' : ''}</div><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>
-                  <button className="link small" onClick={() => onOpenMessage(id)}>Go to this message</button></>
-                  : <p className="small muted">This message is no longer here.</p>}
-              </li>;
-            })}
-          </ol>}
-        </article>
-      ))}
-    </div>
-  );
 }

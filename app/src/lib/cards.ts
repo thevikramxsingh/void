@@ -1,8 +1,11 @@
 // Cards (F9): one call per session proposes cards; code checks every source; nothing becomes a card without the user's Keep.
 import type { Vault } from './store';
 import type { Message } from './types';
-import { hasDiagnosis, runJson, type Creds } from './jobs';
+import { findQuote, hasDiagnosis, runJson, type Creds } from './jobs';
 import { keywordScore } from './memory';
+import { linkInBackground, repointThreads } from './threads';
+
+export { findQuote };
 
 export interface Source { messageId: string; quote: string }
 export interface Tags { people: string[]; feelings: string[]; places: string[] }
@@ -50,15 +53,6 @@ Rules:
 6. Write in the language the user used, including Hinglish.
 ${known}
 Answer with only this JSON object: {"cards": [{"kind": "new" | "update" | "merge", "target"?: string, "merge"?: string[], "title": string, "summary": string, "points": string[], "sources": [{"id": string, "quote": string}], "tags": {"people": string[], "feelings": string[], "places": string[]}}]}`;
-}
-
-/** Finds the quote in the message, ignoring case, spacing and punctuation, and returns the message's exact words. */
-export function findQuote(text: string, quote: string): string | null {
-  const words = quote.split(/[^\p{L}\p{N}'’]+/u).filter(Boolean);
-  if (!words.length) return null;
-  const esc = words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]"));
-  const m = text.match(new RegExp(`(?<![\\p{L}\\p{N}])${esc.join("[^\\p{L}\\p{N}'’]+")}(?![\\p{L}\\p{N}])`, 'iu'));
-  return m ? m[0] : null;
 }
 
 const strs = (x: unknown, max: number): string[] =>
@@ -148,8 +142,12 @@ const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
 const unionSources = (a: Source[], b: Source[]) => [...a, ...b.filter((s) => !a.some((x) => x.messageId === s.messageId && x.quote === s.quote))];
 const unionTags = (a: Tags, b: Tags): Tags => ({ people: union(a.people, b.people), feelings: union(a.feelings, b.feelings), places: union(a.places, b.places) });
 
-/** The user's Keep (with their edits, if any). This is the only place a card is created or changed from a proposal. */
-export async function keepProposal(vault: Vault, p: CardProposal, edits?: CardEdits): Promise<Card> {
+/**
+ * The user's Keep (with their edits, if any). This is the only place a card is created or changed from a proposal.
+ * With `creds`, the kept card then goes to the thread job (F10) in the background. It lives here, not in a screen,
+ * so every way of keeping a card gets its links proposed.
+ */
+export async function keepProposal(vault: Vault, p: CardProposal, edits?: CardEdits, creds?: Creds | null): Promise<Card> {
   const e = edits ?? { title: p.title, summary: p.summary, points: p.points };
   const now = new Date().toISOString();
   const targets = (await Promise.all(p.targetIds.map((id) => vault.get<Card>('cards', id)))).filter((c): c is Card => !!c);
@@ -163,15 +161,17 @@ export async function keepProposal(vault: Vault, p: CardProposal, edits?: CardEd
       sources: unionSources(targets.reduce<Source[]>((a, c) => unionSources(a, c.sources), []), p.sources),
       tags: unionTags(targets.reduce<Tags>((a, c) => unionTags(a, c.tags), base.tags), p.tags) };
     for (const r of rest) await vault.remove('cards', r.id);
+    if (rest.length) await repointThreads(vault, rest.map((r) => r.id), card.id);
   }
   await vault.put('cards', card.id, card);
   await vault.remove('proposals', p.id);
   changed();
+  if (creds) linkInBackground(vault, creds, card.id);
   return card;
 }
 
 /** The user's own Merge: fold a proposal into a card they pick. The card keeps its title and summary. */
-export async function mergeProposalInto(vault: Vault, p: CardProposal, cardId: string, edits?: CardEdits): Promise<Card> {
+export async function mergeProposalInto(vault: Vault, p: CardProposal, cardId: string, edits?: CardEdits, creds?: Creds | null): Promise<Card> {
   const base = await vault.get<Card>('cards', cardId);
   if (!base) throw new Error('No such card');
   const e = edits ?? { title: p.title, summary: p.summary, points: p.points };
@@ -180,6 +180,7 @@ export async function mergeProposalInto(vault: Vault, p: CardProposal, cardId: s
   await vault.put('cards', card.id, card);
   await vault.remove('proposals', p.id);
   changed();
+  if (creds) linkInBackground(vault, creds, card.id);
   return card;
 }
 

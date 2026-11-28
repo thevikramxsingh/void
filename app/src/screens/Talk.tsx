@@ -142,7 +142,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
           <button className="link" onClick={() => { endSession(topic); setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
         </div>
       </div>
-      <CardTray vault={vault} />
+      <CardTray vault={vault} creds={hasKey ? creds : null} />
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
         {msgs.map((m, i) => {

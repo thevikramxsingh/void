@@ -96,7 +96,10 @@
       "name": "Threads board",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/evals/real-ai.eval.ts",
+        "match": "F10: Meera's manager fight and her sleep trouble get linked, with the reason shown on the thread"
+      }
     },
     {
       "id": "F11",
