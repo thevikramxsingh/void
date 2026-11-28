@@ -1,6 +1,8 @@
 // Voice notes (F8): check the audio, transcribe it in one call, and save it only when the user confirms.
 import type { Vault } from './store';
 import type { Message, VoiceNote, VoiceTurn } from './types';
+import { NO_FLAGS } from './types';
+import { HEAVY_LINE, localHeavy } from './heavy';
 import type { Creds } from './jobs';
 import { PROVIDERS, ProviderError, VOICE_MAX_BYTES, VOICE_MODELS, transcribeAudio, type ProviderId } from './providers';
 import { dayOf } from './memory';
@@ -43,18 +45,29 @@ export async function transcribe(creds: Creds, audio: Blob, opts: { mime: string
 
 const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-/** The user's yes. Saves the note and one message made of their own words only. */
-export async function confirmVoice(vault: Vault, draft: Draft, opts: { topic: string; keepOthers: boolean; now?: Date }): Promise<Message> {
+/**
+ * The user's yes. Saves the note and one message made of their own words only.
+ * Void does not reply to a voice note (C19), except in a heavy moment: the same on-device word list as typed text
+ * (F6) runs on the user's own words, and on a hit Void adds its fixed step-back line, so Talk offers their people.
+ * It needs no AI key, so it works offline.
+ */
+export async function confirmVoice(vault: Vault, draft: Draft, opts: { topic: string; keepOthers: boolean; now?: Date }): Promise<{ mine: Message; reply: Message | null }> {
   const own = draft.turns.filter((t) => t.own && t.text.trim());
   if (!own.length) throw new Error('No own words ticked');
   const now = opts.now ?? new Date();
   const note: VoiceNote = { id: `v-${rid()}`, createdAt: now.toISOString(), source: draft.source, group: draft.group,
     turns: draft.turns.filter((t) => t.text.trim() && (t.own || opts.keepOthers)) };
-  const msg: Message = { id: rid(), day: dayOf(now), topic: opts.topic, createdAt: now.toISOString(), role: 'user',
-    text: own.map((t) => t.text.trim()).join('\n\n'), source: draft.source, voiceNote: note.id };
+  const text = own.map((t) => t.text.trim()).join('\n\n');
+  const heavy = localHeavy(text);
+  const mine: Message = { id: rid(), day: dayOf(now), topic: opts.topic, createdAt: now.toISOString(), role: 'user',
+    text, source: draft.source, voiceNote: note.id, ...(heavy ? { flags: { ...NO_FLAGS, heavy: true } } : {}) };
+  const reply: Message | null = heavy
+    ? { id: rid(), day: dayOf(now), topic: opts.topic, createdAt: new Date(now.getTime() + 1).toISOString(), role: 'void', text: HEAVY_LINE, source: draft.source, flags: { ...NO_FLAGS, heavy: true } }
+    : null;
   await vault.put('voiceNotes', note.id, note);
-  await vault.put('messages', msg.id, msg);
-  return msg;
+  await vault.put('messages', mine.id, mine);
+  if (reply) await vault.put('messages', reply.id, reply);
+  return { mine, reply };
 }
 
 /** Splits text so the unsure words can be marked. Whole-word, case-insensitive. */

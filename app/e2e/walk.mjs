@@ -75,6 +75,27 @@ try {
   await page.locator('.thread .bubble.you', { hasText: 'like last time.' }).waitFor();
   assert.ok(Date.now() - voiceStart < 60_000, 'confirmed in under a minute (AI mocked)');
 
+  // F6 on the voice path: heavy words in a saved voice note get the step-back line and the offer of the user's own people.
+  const heavyLines = () => page.getByText('That sounds really heavy').count();
+  const offers = () => page.getByText('Talk to Kabir').count();
+  const [h0, o0] = [await heavyLines(), await offers()];
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array([79, 103, 103, 83, 0, 2])], 'PTT-20261128-WA0004.opus', { type: '' }));
+    const talk = document.querySelector('.talk');
+    talk.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    talk.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await page.getByText('Check the transcript', { exact: true }).waitFor();
+  await page.locator('.voicedraft').getByText('Edit').click();
+  await page.getByLabel('Transcript part 1').fill("Some days I don't want to be here anymore.");
+  const chatBeforeHeavyVoice = chatCalls();
+  await page.getByText('Save transcript').click();
+  await page.locator('.thread .bubble.you', { hasText: 'be here anymore' }).waitFor();
+  assert.equal(await heavyLines(), h0 + 1, 'a heavy voice note gets the step-back line');
+  assert.equal(await offers(), o0 + 1, 'a heavy voice note offers the safe-space person');
+  assert.equal(chatCalls(), chatBeforeHeavyVoice, 'the heavy check on a voice note makes no AI call');
+
   await page.reload();
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByText('Review went badly today').waitFor();

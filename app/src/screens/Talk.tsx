@@ -84,9 +84,9 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   async function saveVoice(d: Draft, keepOthers: boolean) {
     setVoiceBusy('saving'); setErr('');
     try {
-      const m = await confirmVoice(vault, d, { topic, keepOthers });
-      setMsgs((cur) => [...(cur ?? []), m]); setDraft(null);
-      void indexMessage(vault, creds, m); // best effort, in the background
+      const { mine, reply } = await confirmVoice(vault, d, { topic, keepOthers });
+      setMsgs((cur) => [...(cur ?? []), mine, ...(reply ? [reply] : [])]); setDraft(null);
+      void indexMessage(vault, creds, mine); // best effort, in the background
     } catch { setErr("Void couldn't save this. Your transcript is still here."); }
     finally { setVoiceBusy(''); }
   }

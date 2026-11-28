@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase } from './store';
 import { checkAudio, confirmVoice, highlight, transcribe, MAX_SECONDS } from './voice';
 import type { Message } from './types';
+import { HEAVY_LINE } from './heavy';
 
 beforeEach(async () => { await wipeDatabase(); });
 
@@ -38,10 +39,32 @@ describe('voice notes (F8)', () => {
     expect(await vault.list('voiceNotes')).toEqual([]);
 
     const edited = { ...draft, turns: [{ ...draft.turns[0], text: 'The meeting ran late and I skipped lunch again today.' }] };
-    const msg = await confirmVoice(vault, edited, { topic: 't1', keepOthers: false, now: new Date('2026-11-28T10:00:00') });
+    const { mine: msg, reply } = await confirmVoice(vault, edited, { topic: 't1', keepOthers: false, now: new Date('2026-11-28T10:00:00') });
     const saved = await vault.list<Message>('messages');
     expect(saved).toHaveLength(1);
+    expect(reply).toBeNull(); // an ordinary note gets no reply (C19)
     expect(saved[0]).toMatchObject({ id: msg.id, role: 'user', source: 'file', topic: 't1', text: 'The meeting ran late and I skipped lunch again today.', voiceNote: expect.any(String) });
+  });
+
+  it('a voice note with heavy words gets the offline heavy-moment check: no question, the step-back line, and the heavy flag', async () => {
+    const vault = await createVault('correct horse battery');
+    // confirmVoice takes no AI key at all, so the check is the on-device word list and works offline.
+    const draft = { source: 'voice' as const, group: false, unclear: [], turns: [{ speaker: '', text: "Honestly I don't want to be here anymore.", own: true }] };
+    const { mine, reply } = await confirmVoice(vault, draft, { topic: 't1', keepOthers: false, now: new Date('2026-11-28T10:00:00') });
+    expect(mine.flags?.heavy).toBe(true);
+    expect(reply).toMatchObject({ role: 'void', topic: 't1', text: HEAVY_LINE, flags: { heavy: true } });
+    expect(reply!.text).not.toContain('?');
+    const saved = (await vault.list<Message>('messages')).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.role === 'user' ? -1 : 1));
+    expect(saved.map((m) => m.role)).toEqual(['user', 'void']);
+
+    // Only the user's own words are checked: someone else in a group note saying it does not make it the user's heavy moment.
+    const group = { source: 'file' as const, group: true, unclear: [], turns: [
+      { speaker: 'Speaker 1', text: 'That film where he wants to die at the end was so slow.', own: false },
+      { speaker: 'Speaker 2', text: 'I fell asleep halfway through.', own: true },
+    ] };
+    const plain = await confirmVoice(vault, group, { topic: 't2', keepOthers: true });
+    expect(plain.reply).toBeNull();
+    expect(plain.mine.flags?.heavy).toBeFalsy();
   });
 
   it('a group-chat note keeps only the parts the user ticked as their own, and others only if they choose', async () => {
