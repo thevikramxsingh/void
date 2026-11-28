@@ -1,57 +1,19 @@
 // Browser walk-through with the AI mocked. Run with `npm run e2e` (needs Playwright's Chromium installed).
 // It checks the promises that matter: setup works, chat works, a heavy message makes no AI call,
 // messages survive lock and reload, and the only host ever contacted is the AI provider.
-import { spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-const { chromium } = createRequire(import.meta.url)('playwright');
+import { URL_, firstTimeSetup, launch, mockAi, startServer } from './harness.mjs';
 
-const PORT = 4179, URL_ = `http://localhost:${PORT}/`;
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-const stop = () => server.kill();
-process.on('exit', stop);
-for (let i = 0; i < 50; i++) { try { await fetch(URL_); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
-
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+const stop = await startServer();
+const browser = await launch();
 try {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
   const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [];
   page.on('request', (r) => { const h = new URL(r.url()).host; if (!r.url().startsWith(URL_.slice(0, -1))) hosts.add(h); });
-  await page.route('**/generativelanguage.googleapis.com/**', (route) => {
-    const u = route.request().url(); calls.push(u);
-    if (u.includes('batchEmbedContents')) return route.fulfill({ json: { embeddings: JSON.parse(route.request().postData()).requests.map(() => ({ values: [0.1, 0.2, 0.3] })) } });
-    if (u.includes('generateContent') && route.request().postData().includes('inlineData'))
-      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ turns: [{ speaker: 'Speaker 1', text: 'Sunday lunch with my sister felt tense again.' }], unclear: ['tense'] }) }] } }] } });
-    if (u.includes('generateContent') && route.request().postData().includes("Void's card writer")) {
-      const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; cardCalls.push(said);
-      const id = said.match(/\[([^\]]+)\] You: Review went badly/)?.[1];
-      const sleepId = said.match(/\[([^\]]+)\] You: I keep lying awake/)?.[1];
-      const cards = id ? [{ kind: 'new', title: 'Froze in the review', summary: 'My manager made the review go badly and I replayed it.', points: ['I froze again'],
-        sources: [{ id, quote: 'I froze again' }], tags: { people: ['manager'], feelings: ['froze'], places: ['work'] } }]
-        : sleepId ? [{ kind: 'new', title: "Can't sleep", summary: 'Lying awake at 3 am most nights.', points: ['replaying what my manager said'],
-          sources: [{ id: sleepId, quote: 'I keep lying awake at 3 am replaying what my manager said' }], tags: { people: ['manager'], feelings: ['restless'], places: ['home'] } }] : [];
-      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ cards }) }] } }] } });
-    }
-    if (u.includes('generateContent') && route.request().postData().includes("Void's thread finder")) {
-      const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; threadCalls.push(said);
-      const other = said.match(/Other cards:\n\[([^\]]+)\] \([^)]*\) Froze in the review/)?.[1];
-      const threads = other ? [{ with: other, kind: 'pattern', label: 'same pattern: manager',
-        reason: 'Both come back to her manager: "replaying what my manager said" and "My manager made the review go badly".',
-        quotes: { new: 'replaying what my manager said', other: 'My manager made the review go badly' } }] : [];
-      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ threads }) }] } }] } });
-    }
-    if (u.includes('generateContent')) return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Which part of that review is still with you? And how did your body feel?', flags: { overthinking: true } }) }] } }] } });
-    return route.fulfill({ json: { models: [] } });
-  });
+  await mockAi(page, { calls, cardCalls, threadCalls });
 
   await page.goto(URL_);
-  await page.getByText('Get started').click(); await page.getByText("Yes, I'm 18 or older").click();
-  await page.getByLabel('Passphrase', { exact: true }).fill('correct horse battery'); await page.getByLabel('Type it again').fill('correct horse battery');
-  await page.getByText('Continue').click(); await page.getByText('Not right now').click(); await page.getByText('Continue').click();
-  await page.getByText('Google Gemini (free, for trying only)').click();
-  await page.getByLabel('Your key').fill('AIza' + 'x'.repeat(35)); await page.getByText('Check my key').click();
-  await page.getByText('Continue').click(); await page.getByText('Start', { exact: true }).click();
-
+  await firstTimeSetup(page);
   await page.getByLabel('Write to Void').fill('Review went badly today. I froze again and replayed it all evening.');
   await page.keyboard.press('Enter');
   await page.getByText('Which part of that review is still with you?', { exact: true }).waitFor();

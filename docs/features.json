@@ -7,7 +7,7 @@
       "milestone": "M1",
       "passes": true,
       "test": {
-        "file": "app/e2e/walk.mjs",
+        "file": "app/e2e/harness.mjs",
         "match": "Get started"
       }
     },
