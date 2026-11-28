@@ -25,7 +25,7 @@ Owner and only developer: Vikram. Public repo, so never commit secrets or person
 
 ## How we work
 - Vikram says yes once; Claude builds. Technical calls are yours: make them, and log each in `docs/decisions.md` with the reason. Do not ask him. He is asked only for the human gates below.
-- One branch per milestone, small commits, a pull request to merge. Never push to `main`.
+- **One pull request per feature**, small commits, branched from the latest `main`. Never push to `main`. When CI is green and the reviewer passes, the PR is merged (Vikram authorised this on 2026-11-28), then the next feature starts from the updated `main`. Every PR opens with a plain-language summary (see `.github/pull_request_template.md`).
 - One feature at a time, in a fresh session, by the routine in `docs/runner-prompt.md` (orient, check, write the test first, build, run it in a browser if it has screens, check, log, commit, stop).
 - `docs/features.json` is the checklist. Flip a feature to `"passes": true` only after its named test shows its "Done when" line. Never edit or delete a feature's name, milestone or description. `scripts/check-features.mjs` enforces this and blocks a later milestone passing before an earlier one.
 - A feature that needs a real AI model or a human to prove stays `false`, with the reason in `docs/progress.md`. Never fake it with a mock.
@@ -45,7 +45,7 @@ A commit that starts with "fix" must have `Root cause:`, `Not a band-aid because
 ## Review and human gates
 - After each feature, the `reviewer` subagent (`.claude/agents/reviewer.md`) checks it in a fresh context. Its `VERDICT: FAIL` blocks acceptance. It never edits code.
 - `scripts/run-milestone.sh M3` runs the whole loop for a milestone (one fresh session per feature, reviewer after each, stops on a blocker).
-- Vikram is asked only for: (1) approving a plan or a scope change, (2) pasting a real AI key once for the real-model checks, (3) wording for heavy moments, (4) merging a milestone pull request. The first milestone run is merged by him. Auto-merge is switched on only after that run, and only when CI and the reviewer pass.
+- Vikram is asked only for: (1) approving a plan or a scope change, (2) pasting a real AI key once for the real-model checks, (3) wording for heavy moments, (4) anything that cannot be undone. Pull requests are merged without him when CI and the reviewer pass (his decision, 2026-11-28).
 - Nothing in M3 or later starts until the loop (this file, the reviewer, `run-milestone.sh`, the checks) is on `main`.
 - On your own machine, after a pull request is open, `/ship` (Claude Code CLI, needs `gh auth login`) can babysit CI failures and review comments. It never merges. It is optional and its availability on a personal plan is not confirmed.
 
