@@ -2,7 +2,7 @@ import { activityEvents, listActivity } from './activity';
 import { undoActivity } from './undo';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
-import { deleteCard, keepProposal, type Card, type CardProposal } from './cards';
+import { deleteCard, entities, keepProposal, type Card, type CardProposal } from './cards';
 import { dismissThreadProposal, drawThread, keepThreadProposal, linkCard, linkPending, listThreadProposals, listThreads, pairKey, pickCandidates, removeThread, threadEvents, type Thread } from './threads';
 import type { Message } from './types';
 
@@ -19,9 +19,9 @@ const proposal = (id: string, over: Partial<CardProposal>): CardProposal => ({
   title: '', summary: '', points: [], sources: [], tags: { people: [], feelings: [], places: [] }, ...over,
 });
 const FIGHT = proposal('p1', { title: 'The fight with my manager', summary: 'My manager shouted at me in front of the whole team.', points: ['I just stood there'],
-  sources: [{ messageId: 'm1', quote: 'My manager shouted at me in front of the whole team today' }], tags: { people: ['manager'], feelings: ['small'], places: ['work'] } });
+  sources: [{ messageId: 'm1', quote: 'My manager shouted at me in front of the whole team today' }], tags: { people: ['manager'], feelings: ['small'], places: ['work'] }, who: [{ name: 'Raj', role: 'manager', span: 'old job, 2025 to 2026' }] });
 const SLEEP = proposal('p2', { title: "Can't sleep", summary: 'Lying awake at 3 am most nights.', points: ['replaying what my manager said'],
-  sources: [{ messageId: 'm2', quote: 'I keep lying awake at 3 am replaying what my manager said' }], tags: { people: ['manager'], feelings: ['restless'], places: ['home'] } });
+  sources: [{ messageId: 'm2', quote: 'I keep lying awake at 3 am replaying what my manager said' }], tags: { people: ['manager'], feelings: ['restless'], places: ['home'] }, who: [{ name: 'Raj', role: 'manager', span: 'old job, 2025 to 2026' }] });
 
 function geminiFake(answer: (sent: string) => unknown, seen: string[] = []) {
   return (async (url: string, init?: RequestInit) => {
@@ -201,5 +201,39 @@ describe('deleting a card leaves nothing behind (C35)', () => {
     expect(await listThreads(vault)).toEqual([]);
     expect(await listActivity(vault)).toEqual([]);
     expect(await vault.get('linkRuns', b.id)).toBeFalsy();
+  });
+});
+
+describe('a new manager is a new person (Vikram: do not overfit to one manager)', () => {
+  it('a year later, Priya is not linked to Raj as the same person, but the repeated dread is a pattern', async () => {
+    const vault = await createVault('correct horse battery');
+    await seed(vault);
+    const raj = await keepProposal(vault, FIGHT);
+    const priyaNew = await keepProposal(vault, proposal('p9', { createdAt: '2027-11-20T10:00:00.000Z', title: 'Dread before reviews with Priya',
+      summary: 'My new manager Priya has a review on Friday and my stomach drops.', points: ['stomach drops'],
+      sources: [{ messageId: 'm1', quote: 'My manager shouted at me' }], tags: { people: ['manager'], feelings: ['dread'], places: ['work'] },
+      who: [{ name: 'Priya', role: 'manager', span: 'new job, now' }] }));
+    const priya = { ...priyaNew, createdAt: '2027-11-20T10:00:00.000Z' }; // a year later
+    await vault.put('cards', priya.id, priya);
+    const seen: string[] = [];
+    const answer = () => ({ threads: [
+      { with: raj.id, kind: 'person', label: 'same manager', reason: 'Both are about a manager.', quotes: { new: 'My new manager Priya', other: 'My manager shouted' } },
+    ] });
+    // Same role word is not the same person: the link is dropped by the code check.
+    expect(await linkCard(vault, creds(answer, seen), priya.id)).toEqual([]);
+    expect(await listThreads(vault)).toEqual([]);
+    // The same repeated feeling across two people and a year is allowed as a pattern, and the call was told each card's date and person.
+    const pattern = () => ({ threads: [{ with: raj.id, kind: 'pattern', label: 'dread before being judged', reason: 'Standing frozen with Raj, and dread before the review with Priya.',
+      quotes: { new: 'my stomach drops', other: 'I just stood there' } }] });
+    await vault.remove('threadJudged', pairKey(raj.id, priya.id));
+    const made = await linkCard(vault, creds(pattern, seen), priya.id);
+    expect(made.map((p) => p.kind)).toEqual(['pattern']);
+    expect(seen.at(-1)).toContain('2027-11-20');
+    expect(seen.at(-1)).toContain('Raj (manager, old job, 2025 to 2026)');
+  });
+
+  it('a role word is not a person: names must be said in the quoted words', () => {
+    const quoted = 'my manager shouted at me. priya came later.';
+    expect(entities([{ name: 'manager', role: 'manager', span: '' }, { name: 'Dev', role: 'friend', span: '' }, { name: 'Priya', role: 'manager', span: 'now' }], quoted).map((e) => e.name)).toEqual(['Priya']);
   });
 });

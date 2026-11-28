@@ -10,7 +10,7 @@ export interface ReplyOpts { justListen: boolean; memory: Hit[]; today: string; 
 
 export function buildSystem(o: ReplyOpts): string {
   const mem = o.memory.length
-    ? `\nThings the user said earlier (date: words). Use them only when clearly relevant, and say when it was ("Last week you mentioned..."). If they ask what they said about something, answer from these and quote them; if nothing here fits, say you can't find it.\n${o.memory.map((h) => `- ${h.day}: ${h.text.slice(0, 300).replace(/\s+/g, ' ')}`).join('\n')}\n`
+    ? `\nThings the user said earlier (date: words). Use them only when clearly relevant, and say when it was. People and jobs from long ago are history, not the present: never talk about a past manager or old situation as if it is happening now, and bring it up only as a pattern the user may recognise ("Last week you mentioned..."). If they ask what they said about something, answer from these and quote them; if nothing here fits, say you can't find it.\n${o.memory.map((h) => `- ${h.day}: ${h.text.slice(0, 300).replace(/\s+/g, ' ')}`).join('\n')}\n`
     : '\nNo earlier messages were found for this. If the user asks what they said before, say you can\'t find it.\n';
   return `You are Void, a private companion that sits beside therapy. Today is ${o.today}. The user is an adult. ${o.therapy === 'yes' ? 'They are seeing a therapist.' : 'Do not assume they have a therapist.'}
 Rules:

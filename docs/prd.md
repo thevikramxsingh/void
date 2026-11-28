@@ -176,6 +176,7 @@ Each feature lists what it does and how we'll know it works (**Done when**). Sce
 - Void links cards by itself (C35) and lists each link with an Undo. The user can unlink, rename, or draw their own by dragging from card to card. An unlinked pair is never linked again.
 - Filter by person, feeling or chapter. Zoom and pan. List view for people who prefer lists.
 - **Done when:** the story example works. Meera's fight with her manager and her sleep trouble get linked, with the reason shown on the thread.
+- **Done when (added 2026-11-28, C36):** a year after a job change, a card about the new manager (Priya) is not linked to the old manager (Raj) as the same person, and a repeated feeling is linked as a pattern.
 - **Done when (added 2026-11-28):** a Meera session that mentions sleep makes a thread to her existing manager card with 0 taps, and the reason quotes both cards.
 
 ### M4. The brief (Scenes 7 and 8)
