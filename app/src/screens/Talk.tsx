@@ -4,7 +4,7 @@ import type { Message, People, Person, Profile, Settings } from '../lib/types';
 import { NO_FLAGS } from '../lib/types';
 import { respond } from '../lib/chat';
 import { dayOf, indexMessage, searchMemory } from '../lib/memory';
-import { ProviderError } from '../lib/providers';
+import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
 import { whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
@@ -63,7 +63,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   if (!msgs) return null;
   const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
     : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
-  const hasKey = !!settings.apiKey;
+  const hasKey = isReady(settings.provider, settings.apiKey);
 
   return (
     <div className="talk">

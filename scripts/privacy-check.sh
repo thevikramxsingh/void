@@ -7,7 +7,7 @@ fail=0
 say() { echo "privacy-check: $*" >&2; }
 
 # 1. Only these hosts (w3.org and c2pa.org are metadata labels inside the icon, never fetched) may appear as URLs in app source (tests excluded).
-ALLOWED='generativelanguage\.googleapis\.com|api\.openai\.com|aistudio\.google\.com|platform\.openai\.com|wa\.me|web\.whatsapp\.com|www\.w3\.org|c2pa\.org|localhost|github\.com/thevikramxsingh/void'
+ALLOWED='generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|console\.anthropic\.com|ollama\.com|aistudio\.google\.com|platform\.openai\.com|wa\.me|web\.whatsapp\.com|www\.w3\.org|c2pa\.org|localhost|github\.com/thevikramxsingh/void'
 bad=$(grep -rnoE "https?://[A-Za-z0-9._/-]+" app/src app/index.html app/public --include='*.ts' --include='*.tsx' --include='*.html' --include='*.js' --include='*.svg' --include='*.webmanifest' 2>/dev/null \
   | grep -v '\.test\.ts' | grep -vE "$ALLOWED" || true)
 if [ -n "$bad" ]; then say "URL to a host that is not allowed:"; echo "$bad" >&2; fail=1; fi
