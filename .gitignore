@@ -5,3 +5,7 @@ dist/
 .env.*
 *.log
 coverage/
+
+# Private notes live in the project folder, never in this public repo
+learnings.md
+docs/learnings.md

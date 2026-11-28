@@ -32,6 +32,8 @@ Owner and only developer: Vikram. Public repo, so never commit secrets or person
 - Plan first and wait for Vikram's approval only on anything that changes scope or a rule above.
 - Keep answers to Vikram short, in plain words, with every new term explained. Do the hands-on work yourself; do not hand him manual steps.
 
+- **Learnings habit.** Vikram keeps a private interview-style record of what we decided, why, the trade-offs, who decided (him or Claude) and what went wrong (`learnings.md` in the project folder, never in this public repo). You feed it: log every real technical decision in `docs/decisions.md` (with the alternative rejected and the drawback), and write each mistake or surprise as a `LEARNED:` line in `docs/progress.md`. The Claude session in the project thread copies them into the learnings file at the end of each milestone.
+
 ## No band-aid fixes (standing rule from Vikram, applies everywhere in this project)
 Question every fix before implementing it:
 1. **Root cause.** What actually went wrong? Find it by looking (read the code, reproduce it). A guess is not a cause.
