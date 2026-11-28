@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
-import { deleteCard, dismissProposal, extractCards, keepProposal, mergeProposalInto, pendingMessages, updateCard, type Card, type CardProposal } from './cards';
+import { cardRunDue, deleteCard, dismissProposal, extractCards, keepProposal, mergeProposalInto, pendingMessages, updateCard, type Card, type CardProposal } from './cards';
 import { listActivity } from './activity';
 import { undoActivity } from './undo';
 import type { Message } from './types';
@@ -178,5 +178,16 @@ describe('automatic cards (C35)', () => {
     expect(await vault.get<Card>('cards', card.id)).toMatchObject({ title: 'My own title', points: ['a'] });
     await deleteCard(vault, card.id);
     expect(await vault.list('cards')).toEqual([]);
+  });
+});
+
+describe('when the card job runs mid-talk (C40)', () => {
+  const m = (role: 'user' | 'void', text: string, heavy = false) => ({ role, text, flags: heavy ? { heavy: true } : undefined });
+  it('runs after a long message or when 3 messages are waiting, not after a short exchange or a long heavy message', () => {
+    expect(cardRunDue([m('user', 'short'), m('void', 'ok')])).toBe(false);
+    expect(cardRunDue([m('user', 'x'.repeat(200))])).toBe(true);
+    expect(cardRunDue([m('user', 'a'), m('void', 'b'), m('user', 'c')])).toBe(true);
+    expect(cardRunDue([m('user', 'x'.repeat(300), true)])).toBe(false);
+    expect(cardRunDue([m('void', 'x'.repeat(300))])).toBe(false);
   });
 });
