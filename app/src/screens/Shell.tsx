@@ -4,6 +4,7 @@ import type { People, Profile, Settings } from '../lib/types';
 import type { Vault } from '../lib/store';
 import { SettingsView } from './SettingsView';
 import { Talk } from './Talk';
+import { Board } from './Board';
 import { isReady } from '../lib/providers';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
@@ -18,6 +19,7 @@ export function Shell(props: RealProps | DemoProps) {
   const [view, setView] = useState<View>('talk');
   const [hideBackup, setHideBackup] = useState(false);
   const [people, setPeople] = useState<People>({});
+  const [focus, setFocus] = useState<string | null>(null); // a message opened from a card's sources
   const demo = props.demo === true;
   const real = props.demo ? null : props;
   useEffect(() => { if (real) real.vault.get<People>('people', 'main').then((p) => setPeople(p ?? {})); }, [real?.vault]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -28,7 +30,7 @@ export function Shell(props: RealProps | DemoProps) {
     <div className="shell">
       <nav className="side" aria-label="Main">
         <div className="brand">VOID</div>
-        {NAV.map(([v, l]) => <button key={v} className="nav" aria-current={view === v ? 'page' : undefined} onClick={() => setView(v)}>{l}</button>)}
+        {NAV.map(([v, l]) => <button key={v} className="nav" aria-current={view === v ? 'page' : undefined} onClick={() => { setFocus(null); setView(v); }}>{l}</button>)}
         <div className="grow" />
         <button className="nav" onClick={() => setView('settings')} title="Your safe-space person and therapist">Talk to my people</button>
         {real && <button className="nav" onClick={real.onLock}>Lock now</button>}
@@ -39,10 +41,11 @@ export function Shell(props: RealProps | DemoProps) {
         {real && !isReady(real.settings.provider, real.settings.apiKey) && <div className="banner"><span>Void needs your AI key before it can talk.</span><button onClick={() => setView('settings')}>Add my key</button></div>}
         {needsBackup && <div className="banner"><span>It's been a week. Save a backup so a cleared browser can't take your story.</span>
           <button onClick={() => setView('settings')}>Save a backup</button><button className="link" onClick={() => setHideBackup(true)}>Not now</button></div>}
-        <main className="main"><div className={`inner fade ${view === 'talk' ? 'wide-inner' : ''}`} key={view}>
+        <main className="main"><div className={`inner fade ${view === 'talk' ? 'wide-inner' : view === 'board' && !demo ? 'board-inner' : ''}`} key={view}>
           {view === 'settings'
             ? (real ? <SettingsView {...real} people={people} onPeople={setPeople} /> : <Sample title="Settings" body="Your key, lock, backup and delete options live here. They're switched off in the sample so nothing real can be changed." />)
-            : demo ? <DemoView view={view} /> : <RealView view={view} real={real!} people={people} goSettings={() => setView('settings')} />}
+            : demo ? <DemoView view={view} /> : <RealView view={view} real={real!} people={people} goSettings={() => setView('settings')} focus={focus}
+              openMessage={(id) => { setFocus(id); setView('talk'); }} />}
         </div></main>
       </div>
     </div>
@@ -58,8 +61,12 @@ const COMING: Record<string, string> = {
   therapy: 'Your brief, therapists, sessions and records will live here.',
 };
 
-function RealView({ view, real, people, goSettings }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; goSettings: () => void }) {
-  if (view === 'talk') return <Talk vault={real.vault} settings={real.settings} profile={real.profile} people={people} goSettings={goSettings} onSettings={real.onSettings} />;
+function RealView({ view, real, people, goSettings, focus, openMessage }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; goSettings: () => void; focus: string | null; openMessage: (id: string) => void }) {
+  if (view === 'talk') return <Talk vault={real.vault} settings={real.settings} profile={real.profile} people={people} goSettings={goSettings} onSettings={real.onSettings} focus={focus} />;
+  if (view === 'board') {
+    const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
+    return <Board vault={real.vault} creds={creds} onOpenMessage={openMessage} />;
+  }
   return <><h1>{NAV.find(([v]) => v === view)![1]}</h1><p className="muted">{COMING[view]}</p><p className="small muted">This part is built in a later step.</p></>;
 }
 

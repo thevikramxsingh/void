@@ -69,3 +69,49 @@ textarea { font: inherit; width: 100%; padding: 12px 14px; border-radius: 10px; 
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 a.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .right > .main { flex: 1; min-height: 0; }
+
+/* Voice notes (F8). Unsure words get a dotted underline, not a bright fill, to keep the screen quiet. */
+.voicebar { margin-top: 10px; }
+button.mic { min-width: 210px; }
+button.mic.on { border-color: var(--accent); color: var(--accent); }
+.timer { font-variant-numeric: tabular-nums; margin-left: 6px; }
+mark { background: none; color: inherit; text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.voicedraft { margin: 12px 0; }
+.voicedraft .turn p { margin: 0; }
+.talk.dropping .composer { border-top-color: var(--accent); }
+
+/* Cards (F9) and the shared proposal tray. Flat: a border, no fill, no shadow. */
+.tray { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+.talk > .tray { max-height: 40%; overflow: auto; flex-shrink: 0; }
+.proposal { margin: 0; }
+.quotes { padding-left: 1.1em; margin: 0; } .quotes li { margin: 2px 0; }
+.change s { color: var(--muted); }
+.story { padding-left: 1.2em; } .story p { margin: 2px 0; }
+.bubble.focused { border-color: var(--accent); }
+
+/* Threads board (F10). Notes are flat outlines; threads are thin grey lines, the user's own dashed. No shadows, no colour coding. */
+.main > .inner.board-inner { max-width: none; }
+.boardscreen .toolbar select { width: auto; }
+.seg { display: inline-flex; } .seg button { border-radius: 0; } .seg button:first-child { border-radius: 10px 0 0 10px; } .seg button:last-child { border-radius: 0 10px 10px 0; border-left: 0; }
+.seg button[aria-pressed=true] { background: var(--panel); border-color: var(--accent); }
+.boardwrap { position: relative; overflow: hidden; height: min(62vh, 640px); border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: grab; user-select: none; }
+.boardwrap.panning { cursor: grabbing; }
+.plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.plane .lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.plane line { stroke: var(--muted); stroke-width: 1.5; }
+.plane line.own { stroke-dasharray: 6 5; }
+.plane line.on { stroke: var(--accent); stroke-width: 2; }
+.plane line.drawing { stroke: var(--accent); stroke-dasharray: 3 4; }
+.note { position: absolute; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px 10px 26px; overflow: hidden; cursor: move; }
+.note h3 { margin: 0 0 4px; font-size: .95em; font-weight: 500; }
+.note p { margin: 0; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.note.on { border-color: var(--accent); }
+.pin { position: absolute; left: 9px; top: 16px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); cursor: crosshair; }
+.pin:hover, .note.on .pin { border-color: var(--accent); background: var(--accent); }
+.tlabel { position: absolute; transform: translate(-50%, -50%); min-height: 0; padding: 3px 10px; border-radius: 999px; background: var(--bg); border-color: var(--line); color: var(--text); white-space: nowrap; }
+.tlabel:hover { background: var(--panel); }
+.tlabel.on { border-color: var(--accent); }
+.note.dim, .tlabel.dim { opacity: .3; } .plane line.dim { opacity: .2; }
+.panel { margin: 0; } .panel h3 { margin: 0; }
+.tlist { padding-left: 1.1em; margin: 0; } .tlist li { margin: 4px 0; }
+.reason { margin: 0; }

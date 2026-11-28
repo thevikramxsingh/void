@@ -76,21 +76,30 @@
       "name": "Voice notes",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/voice.test.ts",
+        "match": "a WhatsApp .opus voice note becomes a draft transcript, and nothing is saved before the user confirms"
+      }
     },
     {
       "id": "F9",
       "name": "Cards",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/cards.test.ts",
+        "match": "every card links back to the exact messages it came from, and no card is created without a Keep"
+      }
     },
     {
       "id": "F10",
       "name": "Threads board",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/evals/real-ai.eval.ts",
+        "match": "F10: Meera's manager fight and her sleep trouble get linked, with the reason shown on the thread"
+      }
     },
     {
       "id": "F11",

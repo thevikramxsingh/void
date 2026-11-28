@@ -166,3 +166,93 @@ export async function embedTexts(provider: ProviderId, apiKey: string, texts: st
   if (!Array.isArray(out) || out.length !== texts.length) throw new ProviderError('OpenAI sent back something Void couldn\'t read.');
   return out;
 }
+
+// ---- Voice notes (M3, F8) ----
+
+/** Transcription models. '' means the provider can't take audio (Claude's API and Ollama have no speech-to-text).
+ *  Not checked against live docs when written (2026-11-28, the docs could not be fetched): check on the first real-key try, like the chat models. */
+export const VOICE_MODELS: Record<ProviderId, { solo: string; group: string }> = {
+  openai: { solo: 'gpt-4o-transcribe', group: 'gpt-4o-transcribe-diarize' },
+  gemini: { solo: MODELS.gemini.chat, group: MODELS.gemini.chat },
+  anthropic: { solo: '', group: '' },
+  ollama: { solo: '', group: '' },
+};
+/** Largest file each provider takes in one request. Gemini's inline limit is 20 MB for the whole request, and base64 adds a third. */
+export const VOICE_MAX_BYTES: Record<ProviderId, number> = { openai: 25 * 1024 * 1024, gemini: 14 * 1024 * 1024, anthropic: 0, ollama: 0 };
+
+export interface RawTranscript { turns: { speaker: string; text: string }[]; unclear: string[] }
+
+const GEMINI_VOICE_PROMPT = (group: boolean) => [
+  'Transcribe this voice note word for word, in the language spoken. Do not summarise, translate or add anything.',
+  group ? 'It is from a group chat: split it into speaker turns and label speakers "Speaker 1", "Speaker 2" and so on, in order of first speaking.'
+    : 'Treat it as one speaker unless there are clearly several voices; then split it into turns labelled "Speaker 1", "Speaker 2".',
+  'List in "unclear" every word or short phrase you were not sure you heard correctly, spelled exactly as in your transcript.',
+  'Answer with only this JSON: {"turns":[{"speaker":"Speaker 1","text":"..."}],"unclear":["..."]}',
+].join('\n');
+
+/** A token below this probability counts as a word the user should check. */
+export const LOW_CONFIDENCE = 0.4;
+
+/** Words that contain any token below LOW_CONFIDENCE. A token that starts with a space starts a new word. */
+export function unclearFromLogprobs(lp: { token: string; logprob: number }[]): string[] {
+  const out: string[] = []; let word = '', low = false;
+  const flush = () => { const w = word.trim().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, ''); if (w && low && !out.includes(w)) out.push(w); word = ''; low = false; };
+  for (const t of lp) {
+    if (/^\s/.test(t.token)) flush();
+    word += t.token;
+    if (Math.exp(t.logprob) < LOW_CONFIDENCE) low = true;
+  }
+  flush();
+  return out;
+}
+
+async function toBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** One call: audio in, text with speaker turns (best effort) and unsure words out. */
+export async function transcribeAudio(provider: ProviderId, apiKey: string, audio: Blob, opts: { mime: string; uploadName: string; group: boolean }, f: typeof fetch = fetch): Promise<RawTranscript> {
+  const key = apiKey.trim();
+  if (!VOICE_MODELS[provider].solo) throw new ProviderError('Voice notes need an OpenAI or Google key for now.');
+  if (provider === 'gemini') {
+    const data = await post(provider, `https://generativelanguage.googleapis.com/v1beta/models/${VOICE_MODELS.gemini.solo}:generateContent`, { 'x-goog-api-key': key },
+      { contents: [{ role: 'user', parts: [{ text: GEMINI_VOICE_PROMPT(opts.group) }, { inlineData: { mimeType: opts.mime, data: await toBase64(audio) } }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0 } }, f);
+    const text = data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? '').join('');
+    let j: any;
+    try { j = JSON.parse(String(text ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')); } catch { j = null; }
+    if (!j || !Array.isArray(j.turns)) throw new ProviderError("Google sent back something Void couldn't read. Try again.");
+    return {
+      turns: j.turns.filter((t: any) => typeof t?.text === 'string').map((t: any) => ({ speaker: String(t.speaker ?? ''), text: t.text })),
+      unclear: Array.isArray(j.unclear) ? j.unclear.filter((w: unknown): w is string => typeof w === 'string' && !!w.trim()) : [],
+    };
+  }
+  // OpenAI takes multipart form data, so not the JSON `post` helper; the browser sets the boundary header itself.
+  const form = new FormData();
+  form.append('file', new File([audio], opts.uploadName, { type: opts.mime }));
+  form.append('model', opts.group ? VOICE_MODELS.openai.group : VOICE_MODELS.openai.solo);
+  if (opts.group) { form.append('response_format', 'diarized_json'); form.append('chunking_strategy', 'auto'); }
+  else { form.append('response_format', 'json'); form.append('include[]', 'logprobs'); }
+  let res: Response;
+  try { res = await f('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form }); }
+  catch { throw new ProviderError("Can't reach OpenAI right now. Check your internet and try again."); }
+  if (!res.ok) throw new ProviderError(explain(provider, res.status));
+  let data: any;
+  try { data = await res.json(); } catch { throw new ProviderError("OpenAI sent something Void couldn't read. Try again."); }
+  if (Array.isArray(data?.segments)) {
+    // Speaker model: join one speaker's back-to-back segments into one turn.
+    const turns: RawTranscript['turns'] = [];
+    for (const s of data.segments) {
+      const t = String(s?.text ?? '').trim(); if (!t) continue;
+      const sp = String(s?.speaker ?? '');
+      const last = turns[turns.length - 1];
+      if (last && last.speaker === sp) last.text += ' ' + t; else turns.push({ speaker: sp, text: t });
+    }
+    return { turns, unclear: [] }; // the speaker model gives no word confidence
+  }
+  if (typeof data?.text !== 'string') throw new ProviderError("OpenAI sent something Void couldn't read. Try again.");
+  return { turns: [{ speaker: '', text: data.text }], unclear: Array.isArray(data.logprobs) ? unclearFromLogprobs(data.logprobs) : [] };
+}

@@ -20,7 +20,12 @@ export interface Message {
   id: string; day: string; topic: string; createdAt: string;
   role: 'user' | 'void'; text: string; source: 'typed' | 'voice' | 'file';
   flags?: Partial<Flags>;
+  voiceNote?: string;       // id in `voiceNotes`, when this message came from a confirmed voice note
 }
+
+/** A confirmed voice note. Only `own` turns feed the message (and so cards). Others' turns are here only if the user kept them. The audio itself is not kept. */
+export interface VoiceTurn { speaker: string; text: string; own: boolean }
+export interface VoiceNote { id: string; createdAt: string; source: 'voice' | 'file'; group: boolean; turns: VoiceTurn[] }
 
 /** Someone the user can reach in a heavy moment. `contact` is a phone or WhatsApp number. */
 export interface Person { name: string; contact: string; message: string }
