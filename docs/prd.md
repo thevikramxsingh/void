@@ -56,7 +56,7 @@ Void is a private companion that sits beside therapy. It listens, asks good ques
 - **Free-tier notice (Gemini):** one plain sentence at setup. "On Google's free plan, Google may use what you write to improve its products. For more privacy, turn on billing in Google AI Studio or use an OpenAI key." It includes a link to how.
 - **Cost display:** Settings shows a rough count of AI calls this month. Exact prices aren't shown, because they change.
 - **Memory retrieval:** cards and messages are embedded with the user's key and stored encrypted, so Void can pull relevant past material into a prompt. If embedding fails, it falls back to keyword search.
-- **Every AI result that creates data** (cards, chapters, moments and so on) is a proposal the user can accept, edit or dismiss.
+- **Every AI result that creates data is made automatically, shown as new with its source quote, and can be undone, edited or deleted (decision C35, Vikram 2026-11-28: "magical, no manual work").** Void asks first only for: (1) anything that leaves the device (sharing, messages), (2) self-claimed labels such as chapters (People pleasing, Insecurities), (3) anything from a heavy-flagged message, which is never sent to the card or thread jobs. Joining two existing cards is also asked first, because it is the hardest change to take back.
 
 ---
 
@@ -166,15 +166,17 @@ Each feature lists what it does and how we'll know it works (**Done when**). Sce
 
 **F9. Cards**
 - After a chat session or confirmed voice note, Void proposes cards: one issue each, with a title, summary, main points and the whole story (the full text, with links to the sources).
-- Proposed cards show in a tray ("Void noticed 2 things"). The user can Keep, Edit, Merge with an existing card, or Dismiss.
-- Existing cards update when new material arrives, and the change is shown so the user can accept it.
-- **Done when:** every card links back to the exact messages it came from, and no card is created without a Keep.
+- Cards are made automatically (C35). A "Void did this for you" strip lists each new card or update with an Undo. The user can edit or delete any card on the Board. Joining two existing cards still waits for a yes.
+- Existing cards update when new material arrives, and the change is listed with an Undo.
+- **Done when:** every card links back to the exact messages it came from. ~~No card is created without a Keep.~~ (Superseded by C35: no card waits for a Keep.)
+- **Done when (added 2026-11-28):** each scripted rant names the issues it contains (Meera's holds 2: the review with her manager, and her sleep). Every named issue becomes its own card with 0 user taps, and at most 1 extra card appears. Each card links to its exact source messages.
 
 **F10. Threads board**
 - A board view like a detective's evidence board: cards as pinned notes, with threads as labelled lines between cards that share something (a person, a feeling, a place or a pattern).
-- Void proposes threads, and the user can draw their own by dragging from card to card.
+- Void links cards by itself (C35) and lists each link with an Undo. The user can unlink, rename, or draw their own by dragging from card to card. An unlinked pair is never linked again.
 - Filter by person, feeling or chapter. Zoom and pan. List view for people who prefer lists.
 - **Done when:** the story example works. Meera's fight with her manager and her sleep trouble get linked, with the reason shown on the thread.
+- **Done when (added 2026-11-28):** a Meera session that mentions sleep makes a thread to her existing manager card with 0 taps, and the reason quotes both cards.
 
 ### M4. The brief (Scenes 7 and 8)
 

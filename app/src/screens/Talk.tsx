@@ -41,7 +41,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   ending.current = { topic, creds, hasKey };
   const endSession = useCallback((t: string) => {
     const { creds: c, hasKey: k } = ending.current;
-    if (k) extractCards(vault, c, t).catch(() => { /* reported through cardEvents 'failed' */ });
+    if (k) extractCards(vault, c, t, { auto: true }).catch(() => { /* reported through cardEvents 'failed' */ });
   }, [vault]);
 
   useEffect(() => {

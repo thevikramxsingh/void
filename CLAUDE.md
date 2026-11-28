@@ -17,7 +17,7 @@ Owner and only developer: Vikram. Public repo, so never commit secrets or person
 - No server. The only network calls with user content go from the browser to the user's chosen AI provider with their key.
 - No analytics, crash reporting or third-party scripts. All user data is encrypted in IndexedDB (`vault.put/get/list/remove`). The key lives only inside the vault.
 - Never log, print or commit user text, keys, backups or `.env`. Tests use made-up data only.
-- Every AI result that creates data is a proposal the user can accept, edit or dismiss (PRD section 9).
+- Every AI result that creates data is made automatically, shown with its source quote and an Undo (PRD section 9, decision C35). Ask first only for: anything that leaves the device, self-claimed labels (chapters), and joining existing cards. Heavy-flagged messages are never sent to a card or thread job.
 - Heavy moments (self-harm signs): stop drilling, no helplines, no crisis screen. Offer the user's own safe-space person or therapist. Must work offline (local word list first).
 - Void never diagnoses, names disorders, or gives medication advice. Labels come from the user's own words.
 - Look: very low-stimulation, cool greys, no beige or classic calm-app palettes, no shadows or decoration.

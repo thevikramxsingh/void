@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEven
 import type { Vault } from '../lib/store';
 import type { Creds } from '../lib/jobs';
 import type { Message } from '../lib/types';
-import type { Card } from '../lib/cards';
+import { deleteCard, updateCard, type Card } from '../lib/cards';
 import { drawThread, linkPending, loadLayout, NOTE_H, NOTE_W, placeCards, removeThread, renameThread, saveLayout, type Layout, type Thread } from '../lib/threads';
 import { readPref, writePref } from '../lib/prefs';
 import { CardTray, useBoardData } from './Cards';
@@ -38,7 +38,7 @@ export function Board({ vault, creds, onOpenMessage }: { vault: Vault; creds: Cr
     <div className="stack boardscreen">
       <h1>Board</h1>
       <CardTray vault={vault} creds={creds} />
-      {!cards.length && <p className="muted">Your cards will show up here. After you talk, Void suggests cards, and you choose which to keep. Lines between cards show what they share.</p>}
+      {!cards.length && <p className="muted">Your cards will show up here. After you talk, Void makes cards for you and links the ones that share something. You can edit, delete or undo any of it.</p>}
       {cards.length > 0 && <>
         <div className="row toolbar" role="toolbar" aria-label="Board options">
           <div className="seg" role="group" aria-label="View">
@@ -262,7 +262,7 @@ function ThreadPanel({ vault, t, byId, onClose }: { vault: Vault; t?: Thread; by
       ? <form className="row" onSubmit={(e) => { e.preventDefault(); void renameThread(vault, t.id, label).then(() => setLabel(null)); }}>
         <input type="text" aria-label="Thread label" value={label} onChange={(e) => setLabel(e.target.value)} style={{ flex: 1, width: 'auto' }} />
         <button className="primary" type="submit" disabled={!label.trim()}>Save</button><button type="button" onClick={() => setLabel(null)}>Cancel</button></form>
-      : <div className="row"><button onClick={() => setLabel(t.label)}>Rename</button><button onClick={() => { void removeThread(vault, t.id); onClose(); }}>Remove thread</button></div>}
+      : <div className="row"><button onClick={() => setLabel(t.label)}>Rename</button><button onClick={() => { void removeThread(vault, t.id); onClose(); }}>Unlink</button></div>}
   </section>;
 }
 
@@ -273,12 +273,24 @@ function CardPanel({ vault, card: c, threads, byId, onOpenMessage, onSelect, onL
   const [open, setOpen] = useState(false);
   const [to, setTo] = useState('');
   useEffect(() => { vault.list<Message>('messages').then((all) => setMsgs(new Map(all.map((m) => [m.id, m])))); }, [vault, c]);
+  const [edit, setEdit] = useState<{ title: string; summary: string; points: string } | null>(null);
+  const [confirmDel, setConfirmDel] = useState(false);
   const mine = threads.filter((t) => t.a === c.id || t.b === c.id);
   const tags = [...c.tags.people, ...c.tags.feelings, ...c.tags.places];
   return <section className="item stack panel" aria-label="Selected card">
     <div className="row spread"><h3>{c.title}</h3><button className="link small" onClick={onClose}>Close</button></div>
-    <p>{c.summary}</p>
-    {c.points.length > 0 && <ul className="small">{c.points.map((x) => <li key={x}>{x}</li>)}</ul>}
+    {edit
+      ? <form className="stack" onSubmit={(e) => { e.preventDefault(); void updateCard(vault, c.id, { title: edit.title, summary: edit.summary, points: edit.points.split('\n') }).then(() => setEdit(null)); }}>
+        <input type="text" aria-label="Card title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+        <textarea aria-label="Card summary" rows={2} value={edit.summary} onChange={(e) => setEdit({ ...edit, summary: e.target.value })} />
+        <textarea aria-label="Card main points, one per line" rows={3} value={edit.points} onChange={(e) => setEdit({ ...edit, points: e.target.value })} />
+        <div className="row"><button className="primary" type="submit" disabled={!edit.title.trim()}>Save</button><button type="button" onClick={() => setEdit(null)}>Cancel</button></div></form>
+      : <><p>{c.summary}</p>
+        {c.points.length > 0 && <ul className="small">{c.points.map((x) => <li key={x}>{x}</li>)}</ul>}
+        <div className="row small"><button onClick={() => setEdit({ title: c.title, summary: c.summary, points: c.points.join('\n') })}>Edit card</button>
+          {confirmDel
+            ? <><button className="danger" onClick={() => { void deleteCard(vault, c.id); onClose(); }}>Yes, delete this card</button><button onClick={() => setConfirmDel(false)}>Keep it</button></>
+            : <button onClick={() => setConfirmDel(true)}>Delete card</button>}</div></>}
     {tags.length > 0 && <div className="small muted">{tags.join(' · ')}</div>}
     {mine.length > 0 && <ul className="small tlist">{mine.map((t) => <li key={t.id}>
       <button className="link" onClick={() => onSelect({ kind: 'thread', id: t.id })}>{t.label}</button> with "{byId.get(t.a === c.id ? t.b : t.a)?.title}"</li>)}</ul>}

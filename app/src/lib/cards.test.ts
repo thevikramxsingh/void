@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
-import { dismissProposal, extractCards, keepProposal, mergeProposalInto, pendingMessages, type Card, type CardProposal } from './cards';
+import { deleteCard, dismissProposal, extractCards, keepProposal, mergeProposalInto, pendingMessages, updateCard, type Card, type CardProposal } from './cards';
+import { listActivity } from './activity';
+import { undoActivity } from './undo';
 import type { Message } from './types';
 
 beforeEach(async () => { await wipeDatabase(); });
@@ -133,5 +135,48 @@ describe('cards (F9)', () => {
     expect(JSON.stringify(seen[0])).not.toContain('I want to die');
     expect(out).toEqual([]);
     expect(await vault.list<CardProposal>('proposals')).toEqual([]);
+  });
+});
+
+describe('automatic cards (C35)', () => {
+  it('a rant makes cards with no tap, logged with an Undo; a heavy message is never sent; a merge still asks', async () => {
+    const vault = await createVault('correct horse battery');
+    await seed(vault, SESSION);
+    const answer = { cards: [
+      { kind: 'new', title: 'Review', summary: 'Froze.', points: ['froze'], sources: [{ id: 'm1', quote: 'I froze' }], tags: { people: ['manager'] } },
+      { kind: 'new', title: 'Sleep', summary: 'Barely slept.', points: [], sources: [{ id: 'm3', quote: 'barely slept' }], tags: {} },
+    ] };
+    const left = await extractCards(vault, creds(answer), 't1', { auto: true });
+    expect(left).toEqual([]);                                   // nothing waits for the user
+    expect((await vault.list<Card>('cards')).map((c) => c.title).sort()).toEqual(['Review', 'Sleep']);
+    expect(await vault.list('proposals')).toEqual([]);
+    const log = await listActivity(vault);
+    expect(log.map((a) => a.kind)).toEqual(['card-new', 'card-new']);
+
+    // Undo removes the card and does not bring it back on the next run.
+    const review = log.find((a) => a.text.includes('Review'))!;
+    await undoActivity(vault, review);
+    expect((await vault.list<Card>('cards')).map((c) => c.title)).toEqual(['Sleep']);
+    expect((await extractCards(vault, creds(answer), 't1', { auto: true }))).toEqual([]);
+    expect((await vault.list<Card>('cards')).map((c) => c.title)).toEqual(['Sleep']);
+  });
+
+  it('an automatic update can be undone, and the user can edit and delete a card', async () => {
+    const vault = await createVault('correct horse battery');
+    await seed(vault, SESSION);
+    await extractCards(vault, creds({ cards: [{ kind: 'new', title: 'Review', summary: 'Froze.', points: ['froze'], sources: [{ id: 'm1', quote: 'I froze' }], tags: {} }] }), 't1', { auto: true });
+    const [card] = await vault.list<Card>('cards');
+    await seed(vault, [msg('m4', 'The review got moved a third time today.', { createdAt: '2026-11-28T11:00:04.000Z' })]);
+    await extractCards(vault, creds({ cards: [{ kind: 'update', target: card.id, title: 'Review keeps moving', summary: 'Moved.', points: ['moved a third time'],
+      sources: [{ id: 'm4', quote: 'moved a third time' }], tags: {} }] }), 't1', { auto: true });
+    expect((await vault.get<Card>('cards', card.id))!.title).toBe('Review keeps moving');
+    const upd = (await listActivity(vault)).find((a) => a.kind === 'card-update')!;
+    await undoActivity(vault, upd);
+    expect(await vault.get<Card>('cards', card.id)).toMatchObject({ title: 'Review', points: ['froze'] });
+
+    await updateCard(vault, card.id, { title: 'My own title', summary: 'Mine.', points: ['a', ''] });
+    expect(await vault.get<Card>('cards', card.id)).toMatchObject({ title: 'My own title', points: ['a'] });
+    await deleteCard(vault, card.id);
+    expect(await vault.list('cards')).toEqual([]);
   });
 });

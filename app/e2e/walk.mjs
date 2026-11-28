@@ -71,17 +71,15 @@ try {
   await page.getByText('Talk', { exact: true }).first().click();
   assert.match(await page.getByText('Talk to Kabir').getAttribute('href'), /^https:\/\/wa\.me\/919876543210\?text=/);
 
-  // F9: leaving Talk ended the session, so Void proposed a card. It is only a proposal until Keep.
-  await page.getByText('Void noticed 1 thing').waitFor();
-  assert.equal(cardCalls.length, 1, 'one card call for the session');
-  assert.ok(!cardCalls[0].includes('kill myself'), 'heavy-moment messages are not sent for cards');
+  // F9: leaving Talk ended the session, so Void made the card by itself (decision C35). No Keep, and an Undo is shown.
+  assert.equal(await page.getByText('Void noticed').count(), 0, 'nothing waits for a yes');
   const keptCards = () => page.locator('article[aria-label^="Card:"]').count();
   await page.getByText('Board', { exact: true }).first().click();
-  await page.getByText('Void noticed 1 thing').waitFor();
-  assert.equal(await keptCards(), 0, 'no card is created without a Keep');
-  await page.locator('article.proposal').getByText('Keep', { exact: true }).click();
   await page.locator('article[aria-label="Card: Froze in the review"]').waitFor();
-  assert.equal(await page.getByText('Void noticed').count(), 0, 'the tray empties after Keep');
+  await page.getByText('New card: "Froze in the review"').waitFor();
+  assert.equal(cardCalls.length, 1, 'one card call for the session');
+  assert.ok(!cardCalls[0].includes('kill myself'), 'heavy-moment messages are not sent for cards');
+  assert.equal(await keptCards(), 1);
   assert.equal(threadCalls.length, 0, 'one card alone has nothing to link to, so no thread call');
   await page.locator('article[aria-label="Card: Froze in the review"]').click(); // a note on the board opens its card
   await page.getByText('The whole story').click();
@@ -139,7 +137,7 @@ try {
   await page.getByText('like last time.').waitFor(); // the confirmed voice note survived lock and reload
   await page.getByText('Board', { exact: true }).first().click();
   await page.locator('article[aria-label="Card: Froze in the review"]').waitFor(); // the kept card survived too
-  assert.equal(await page.getByText('Void noticed').count(), 0, 'nothing is proposed twice');
+  assert.equal(await keptCards(), 1, 'nothing is made twice');
 
   // F10, the story example: the manager fight and the sleep trouble get linked, with the reason shown on the thread.
   await page.getByText('Talk', { exact: true }).first().click();
@@ -148,15 +146,13 @@ try {
   await page.getByLabel('Write to Void').fill('I keep lying awake at 3 am replaying what my manager said.');
   await page.keyboard.press('Enter');
   await page.waitForFunction((n) => document.querySelectorAll('.thread .bubble:not(.you)').length > n, vb);
-  await page.getByText('Board', { exact: true }).first().click(); // leaving Talk ends the session: a card is proposed
-  await page.locator('article[aria-label="Proposed card: Can\'t sleep"]').getByText('Keep', { exact: true }).click();
+  await page.getByText('Board', { exact: true }).first().click(); // leaving Talk ends the session: the card is made by itself
   await page.locator('article[aria-label="Card: Can\'t sleep"]').waitFor();
-  // Keeping the card started the thread job: one call, and its result is only a proposal.
-  await page.locator('article[aria-label="Proposed thread: same person: manager"]').waitFor();
-  assert.equal(threadCalls.length, 1, 'one thread call for the kept card');
+  // The card started the thread job: one call, and the thread is made with no tap.
+  await page.getByRole('button', { name: 'Thread: same person: manager' }).waitFor();
+  assert.equal(threadCalls.length, 1, 'one thread call for the new card');
   assert.ok(threadCalls[0].includes('Froze in the review'), 'the existing card was offered as a candidate');
-  assert.equal(await page.locator('.tlabel').count(), 0, 'no thread before Keep');
-  await page.locator('article[aria-label="Proposed thread: same person: manager"]').getByText('Keep', { exact: true }).click();
+  assert.equal(await page.getByText('Void noticed').count(), 0, 'no thread waits for a yes');
   await page.getByRole('button', { name: 'Thread: same person: manager' }).click();
   const panel = page.locator('section[aria-label="Selected thread"]');
   await panel.getByText('Both come back to her manager').waitFor(); // the reason, shown on the thread

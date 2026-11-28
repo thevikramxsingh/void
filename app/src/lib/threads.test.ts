@@ -1,7 +1,9 @@
+import { activityEvents, listActivity } from './activity';
+import { undoActivity } from './undo';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
 import { keepProposal, type Card, type CardProposal } from './cards';
-import { dismissThreadProposal, drawThread, keepThreadProposal, linkCard, linkPending,listThreadProposals, listThreads, pickCandidates, removeThread, threadEvents, type Thread } from './threads';
+import { dismissThreadProposal, drawThread, keepThreadProposal, linkCard, linkPending, listThreadProposals, listThreads, pairKey, pickCandidates, removeThread, threadEvents, type Thread } from './threads';
 import type { Message } from './types';
 
 beforeEach(async () => { await wipeDatabase(); });
@@ -83,15 +85,25 @@ describe('threads (F10)', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('keeping a card with a key starts the thread job on its own', async () => {
+  it('a card made with a key is linked on its own: the thread is made, logged, and can be undone', async () => {
     const vault = await createVault('correct horse battery');
     await seed(vault);
     const fight = await keepProposal(vault, FIGHT);
-    const done = new Promise((r) => threadEvents.addEventListener('change', r, { once: true }));
+    const done = new Promise((r) => activityEvents.addEventListener('change', r, { once: true }));
     await keepProposal(vault, SLEEP, undefined, creds(() => ({ threads: [{ with: fight.id, kind: 'person', label: 'same person: manager', reason: 'r',
       quotes: { new: 'what my manager said', other: 'My manager shouted' } }] })));
     await done;
-    expect((await listThreadProposals(vault)).map((p) => p.label)).toEqual(['same person: manager']);
+    // Automatic (C35): no proposal waits, the thread exists, and the activity log holds an Undo for it.
+    expect(await listThreadProposals(vault)).toEqual([]);
+    const [t] = await listThreads(vault);
+    expect(t.label).toBe('same person: manager');
+    const [a] = await listActivity(vault);
+    expect(a).toMatchObject({ kind: 'thread-new', threadId: t.id });
+    await undoActivity(vault, a);
+    expect(await listThreads(vault)).toEqual([]);
+    expect(await listActivity(vault)).toEqual([]);
+    // Undo means the pair is not linked again.
+    expect(await vault.get('threadDismissed', pairKey(t.a, t.b))).toBeTruthy();
   });
 
   it('a failed run when the Board opens is reported to the tray and leaves the card pending', async () => {

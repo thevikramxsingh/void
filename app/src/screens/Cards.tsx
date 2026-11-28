@@ -3,6 +3,8 @@ import type { Vault } from '../lib/store';
 import type { Creds } from '../lib/jobs';
 import { cardEvents, dismissProposal, keepProposal, listCards, listProposals, mergeProposalInto, type Card, type CardEdits, type CardProposal } from '../lib/cards';
 import { dismissThreadProposal, keepThreadProposal, listThreadProposals, listThreads, threadEvents, type Thread, type ThreadProposal } from '../lib/threads';
+import { activityEvents, forgetActivity, listActivity, type Activity } from '../lib/activity';
+import { undoActivity } from '../lib/undo';
 import { Tray } from './Tray';
 
 /** Cards, threads and their proposals, kept fresh when a background run, a Keep or a Dismiss changes them. */
@@ -33,16 +35,40 @@ export function useBoardData(vault: Vault) {
   return { proposals, cards, threads, threadProposals, failed, linkFailed };
 }
 
-/** The one tray for everything Void proposes here: cards (F9) and threads between cards (F10). */
+/** What Void did by itself lately, each with an Undo. */
+export function Recent({ vault }: { vault: Vault }) {
+  const [items, setItems] = useState<Activity[]>([]);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let live = true;
+    const load = () => void listActivity(vault).then((a) => { if (live) setItems(a.slice(0, 5)); });
+    load();
+    activityEvents.addEventListener('change', load);
+    return () => { live = false; activityEvents.removeEventListener('change', load); };
+  }, [vault]);
+  if (!items.length) return null;
+  return <section className="tray stack" aria-label="Void did">
+    <b>Void did this for you</b>
+    {err && <div className="err small" role="alert">{err}</div>}
+    {items.map((a) => <div key={a.id} className="row spread">
+      <span className="small">{a.text}</span>
+      <span className="row">
+        <button onClick={() => void undoActivity(vault, a).catch(() => setErr("Void couldn't undo that. Try again."))}>Undo</button>
+        <button className="link small" onClick={() => void forgetActivity(vault, a.id)}>Fine</button></span></div>)}
+  </section>;
+}
+
+/** Everything that still waits for the user's yes: joining cards. Cards and threads themselves are automatic. */
 export function CardTray({ vault, creds }: { vault: Vault; creds: Creds | null }) {
   const { proposals, cards, threadProposals, failed, linkFailed } = useBoardData(vault);
   const notes = [failed && "Void couldn't look for cards this time. It will try again after your next talk.",
     linkFailed && "Void couldn't look for links between cards this time. It will try again when you open the Board."].filter(Boolean).join(' ');
   return (
+    <><Recent vault={vault} />
     <Tray count={proposals.length + threadProposals.length} note={notes || undefined}>
       {proposals.map((p) => <ProposalItem key={p.id} vault={vault} p={p} cards={cards} creds={creds} />)}
       {threadProposals.map((p) => <ThreadProposalItem key={p.id} vault={vault} p={p} cards={cards} />)}
-    </Tray>
+    </Tray></>
   );
 }
 

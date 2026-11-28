@@ -1,9 +1,11 @@
-// Cards (F9): one call per session proposes cards; code checks every source; nothing becomes a card without the user's Keep.
+// Cards (F9): one call per session writes cards; code checks every source. New cards and updates are made automatically
+// and logged so the user can Undo them (decision C35). Merging existing cards still waits for the user's Merge.
 import type { Vault } from './store';
 import type { Message } from './types';
 import { findQuote, hasDiagnosis, runJson, type Creds } from './jobs';
 import { keywordScore } from './memory';
-import { linkInBackground, repointThreads } from './threads';
+import { dropCardThreads, linkInBackground, repointThreads } from './threads';
+import { logActivity } from './activity';
 
 export { findQuote };
 
@@ -96,18 +98,18 @@ const running = new Map<string, Promise<CardProposal[]>>();
  * Heavy-moment messages are never sent (no drilling into a heavy moment). Results are saved only as proposals.
  * If the call fails, nothing is marked done, so the same messages go in the next run.
  */
-export function extractCards(vault: Vault, creds: Creds, topic: string): Promise<CardProposal[]> {
+export function extractCards(vault: Vault, creds: Creds, topic: string, opts: { auto?: boolean } = {}): Promise<CardProposal[]> {
   // One run per topic at a time: leaving Talk and starting a new topic can both end the same session.
   const cur = running.get(topic);
   if (cur) return cur;
-  const p = run(vault, creds, topic)
+  const p = run(vault, creds, topic, !!opts.auto)
     .catch((e) => { cardEvents.dispatchEvent(new Event('failed')); throw e; })
     .finally(() => running.delete(topic));
   running.set(topic, p);
   return p;
 }
 
-async function run(vault: Vault, creds: Creds, topic: string): Promise<CardProposal[]> {
+async function run(vault: Vault, creds: Creds, topic: string, auto: boolean): Promise<CardProposal[]> {
   const pending = await pendingMessages(vault, topic);
   const send = pending.filter((m) => !m.flags?.heavy);
   const mine = new Map(send.filter((m) => m.role === 'user').map((m) => [m.id, m]));
@@ -122,6 +124,9 @@ async function run(vault: Vault, creds: Creds, topic: string): Promise<CardPropo
     const now = new Date().toISOString();
     proposals = drafts.map((d) => ({ ...d, id: rid('p'), status: 'proposed' as const, topic, createdAt: now }));
     for (const p of proposals) await vault.put('proposals', p.id, p);
+    // Automatic: a new card or an update is made now, with an Undo. Joining existing cards still asks (it is the hardest to take back).
+    if (auto) for (const p of proposals) if (p.kind !== 'merge') await autoKeep(vault, p, creds);
+    proposals = proposals.filter((p) => !auto || p.kind === 'merge');
   }
   if (pending.length) {
     const prev = await vault.get<CardRun>('cardRuns', topic);
@@ -129,6 +134,15 @@ async function run(vault: Vault, creds: Creds, topic: string): Promise<CardPropo
   }
   if (proposals.length) changed();
   return proposals;
+}
+
+/** Keep a proposal on the user's behalf and log it, so it shows as "Void added…" with an Undo. */
+async function autoKeep(vault: Vault, p: CardProposal, creds: Creds): Promise<void> {
+  const before = p.kind === 'update' ? await vault.get<Card>('cards', p.targetIds[0]) : undefined;
+  const card = await keepProposal(vault, p, undefined, creds);
+  await logActivity(vault, before
+    ? { kind: 'card-update', text: `Added to your card "${card.title}"`, cardId: card.id, before }
+    : { kind: 'card-new', text: `New card: "${card.title}"`, cardId: card.id });
 }
 
 export async function listProposals(vault: Vault): Promise<CardProposal[]> {
@@ -186,5 +200,26 @@ export async function mergeProposalInto(vault: Vault, p: CardProposal, cardId: s
 
 export async function dismissProposal(vault: Vault, id: string): Promise<void> {
   await vault.remove('proposals', id);
+  changed();
+}
+
+/** The user's own edit of a card, from the Board. */
+export async function updateCard(vault: Vault, id: string, e: CardEdits): Promise<void> {
+  const c = await vault.get<Card>('cards', id);
+  if (!c || !e.title.trim()) return;
+  await vault.put('cards', id, { ...c, title: e.title.trim(), summary: e.summary.trim(), points: e.points.map((x) => x.trim()).filter(Boolean), updatedAt: new Date().toISOString() });
+  changed();
+}
+
+/** Delete a card and every thread that touched it. Used by the user's Delete and by Undo of a new card. The talk it came from stays. */
+export async function deleteCard(vault: Vault, id: string): Promise<void> {
+  await vault.remove('cards', id);
+  await dropCardThreads(vault, id);
+  changed();
+}
+
+/** Undo of an automatic update: put the card back as it was. */
+export async function restoreCard(vault: Vault, before: Card): Promise<void> {
+  await vault.put('cards', before.id, before);
   changed();
 }

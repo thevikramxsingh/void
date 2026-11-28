@@ -1,7 +1,9 @@
-// Threads (F10): links between cards. When a card is kept, the memory index picks the few most similar cards (free),
-// then one small call judges only those pairs. Every result is a proposal; the user's own threads need no AI.
+// Threads (F10): links between cards. When a card is made, the memory index picks the few most similar cards (free),
+// then one small call judges only those pairs. Threads are made automatically and logged for Undo (decision C35);
+// the user's own threads need no AI.
 import type { Vault } from './store';
 import type { Card } from './cards';
+import { logActivity } from './activity';
 import { findQuote, hasDiagnosis, runJson, type Creds } from './jobs';
 import { cosine, keywordScore } from './memory';
 import { embedTexts } from './providers';
@@ -135,11 +137,11 @@ export function checkThreads(x: unknown, card: Card, candidates: Map<string, Car
 const running = new Map<string, Promise<ThreadProposal[]>>();
 
 /** Runs when a card is kept. One call for at most CANDIDATES pairs, none if there is nothing new to judge. Results are only proposals. */
-export function linkCard(vault: Vault, creds: Creds, cardId: string): Promise<ThreadProposal[]> {
+export function linkCard(vault: Vault, creds: Creds, cardId: string, opts: { auto?: boolean } = {}): Promise<ThreadProposal[]> {
   const cur = running.get(cardId);
-  if (cur) return cur.then(() => linkCard(vault, creds, cardId)); // the card may have changed while that run was going
+  if (cur) return cur.then(() => linkCard(vault, creds, cardId, opts)); // the card may have changed while that run was going
   // Every failed run tells the tray itself, so no caller (Keep, or the retry when the Board opens) can drop it silently.
-  const p = run(vault, creds, cardId)
+  const p = run(vault, creds, cardId, !!opts.auto)
     .catch((e) => { threadEvents.dispatchEvent(new Event('failed')); throw e; })
     .finally(() => running.delete(cardId));
   running.set(cardId, p);
@@ -148,10 +150,10 @@ export function linkCard(vault: Vault, creds: Creds, cardId: string): Promise<Th
 
 /** Fire and forget, for Keep. A failure is shown in the tray (by linkCard), and the card gets another run when the Board next opens. */
 export function linkInBackground(vault: Vault, creds: Creds, cardId: string): void {
-  linkCard(vault, creds, cardId).catch(() => { /* already reported by linkCard */ });
+  linkCard(vault, creds, cardId, { auto: true }).catch(() => { /* already reported by linkCard */ });
 }
 
-async function run(vault: Vault, creds: Creds, cardId: string): Promise<ThreadProposal[]> {
+async function run(vault: Vault, creds: Creds, cardId: string, auto: boolean): Promise<ThreadProposal[]> {
   const card = await vault.get<Card>('cards', cardId);
   if (!card) return [];
   const candidates = await pickCandidates(vault, creds, card);
@@ -163,6 +165,7 @@ async function run(vault: Vault, creds: Creds, cardId: string): Promise<ThreadPr
     const now = new Date().toISOString();
     proposals = drafts.map((d) => ({ ...d, id: rid('tp'), status: 'proposed' as const, createdAt: now }));
     for (const p of proposals) await vault.put('threadProposals', p.id, p);
+    if (auto) { for (const p of proposals) await autoKeep(vault, p); proposals = []; }
     for (const c of candidates) await vault.put<Judged>('threadJudged', pairKey(card.id, c.id), { id: pairKey(card.id, c.id), at: { [card.id]: card.updatedAt, [c.id]: c.updatedAt } });
   }
   await vault.put<LinkRun>('linkRuns', card.id, { id: card.id, updatedAt: card.updatedAt });
@@ -174,7 +177,14 @@ async function run(vault: Vault, creds: Creds, cardId: string): Promise<ThreadPr
 export async function linkPending(vault: Vault, creds: Creds): Promise<void> {
   const runs = new Map((await vault.list<LinkRun>('linkRuns')).map((r) => [r.id, r.updatedAt]));
   const todo = (await vault.list<Card>('cards')).filter((c) => runs.get(c.id) !== c.updatedAt).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  for (const c of todo) await linkCard(vault, creds, c.id);
+  for (const c of todo) await linkCard(vault, creds, c.id, { auto: true });
+}
+
+/** Keep a proposed thread on the user's behalf and log it, so it shows as "Void linked…" with an Undo. */
+async function autoKeep(vault: Vault, p: ThreadProposal): Promise<void> {
+  const t = await keepThreadProposal(vault, p);
+  const title = async (id: string) => (await vault.get<Card>('cards', id))?.title ?? 'a card';
+  await logActivity(vault, { kind: 'thread-new', text: `Linked "${await title(p.a)}" and "${await title(p.b)}": ${t.label}`, threadId: t.id, pair: [p.a, p.b] });
 }
 
 export async function listThreads(vault: Vault): Promise<Thread[]> {
@@ -219,8 +229,20 @@ export async function renameThread(vault: Vault, id: string, label: string): Pro
   changed();
 }
 
+/** Unlink. A thread Void made is remembered as dismissed, so the same pair is never linked again. */
 export async function removeThread(vault: Vault, id: string): Promise<void> {
+  const t = await vault.get<Thread>('threads', id);
+  if (t?.by === 'void') await vault.put<Dismissed>('threadDismissed', pairKey(t.a, t.b), { id: pairKey(t.a, t.b) });
   await vault.remove('threads', id);
+  changed();
+}
+
+/** A card is gone: its threads, thread proposals, vectors and run marks go with it. */
+export async function dropCardThreads(vault: Vault, cardId: string): Promise<void> {
+  for (const coll of ['threads', 'threadProposals'] as const) {
+    for (const t of await vault.list<Thread | ThreadProposal>(coll)) if (t.a === cardId || t.b === cardId) await vault.remove(coll, t.id);
+  }
+  await vault.remove('cardVectors', cardId); await vault.remove('linkRuns', cardId);
   changed();
 }
 
