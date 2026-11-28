@@ -104,18 +104,20 @@ function Share({ vault, brief }: { vault: Vault; brief: Brief }) {
   const [phone, setPhone] = useState('');
   const [withThreads, setWithThreads] = useState(false);
   const [note, setNote] = useState('');
+  // Loaded ahead of the click: window.open must run straight from the click, or browsers block the draft as a pop-up.
+  const [data, setData] = useState<{ cards: Card[]; threads: Thread[] }>({ cards: [], threads: [] });
+  useEffect(() => { void Promise.all([listCards(vault), listThreads(vault)]).then(([cards, threads]) => setData({ cards, threads })); }, [vault]);
   const go = async (how: ShareHow) => {
     const url = how === 'whatsapp' ? whatsappShareUrl(phone, name, brief.version) : how === 'email' ? emailUrl(email, name, brief.version) : '';
     if (how === 'whatsapp' && !url) { setNote('Add a WhatsApp number first, with the country code.'); return; }
     if (how === 'email' && !email.trim()) { setNote('Add an email address first.'); return; }
-    const [cards, threads]: [Card[], Thread[]] = await Promise.all([listCards(vault), listThreads(vault)]);
-    const bytes = briefPdf(brief, { name, threads: withThreads }, cards, threads);
+    const bytes = briefPdf(brief, { name, threads: withThreads }, data.cards, data.threads);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = pdfName(brief);
     document.body.appendChild(a); a.click(); a.remove();
+    if (url) window.open(url, '_blank', 'noopener');
     await logShare(vault, { briefId: brief.id, briefVersion: brief.version, to: to.trim() || (how === 'email' ? email.trim() : how === 'whatsapp' ? phone.trim() : 'Saved to my device'), how, threads: withThreads });
     setNote(how === 'download' ? 'The PDF is saved to your downloads.' : `The PDF is saved to your downloads. Your browser can't attach it for you, so attach it to the ${how === 'email' ? 'email' : 'WhatsApp message'} that opens.`);
-    if (url) window.open(url, '_blank', 'noopener');
   };
   return <article className="item stack" aria-label="Share this version">
     <h3>Share version {brief.version}</h3>
