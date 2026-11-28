@@ -1,0 +1,50 @@
+name: Claude review
+# Advisory second pair of eyes on every pull request. It only comments: it never approves, blocks or merges.
+# Needs ONE repo secret (Settings > Secrets > Actions): ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN
+# (made with `claude setup-token`, uses your Claude subscription). With neither secret, or on a fork, the job
+# does nothing and passes. Costs Actions minutes plus tokens.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    env:
+      API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - name: Skip when no secret is set
+        if: env.API_KEY == '' && env.OAUTH == ''
+        run: echo "No Claude secret set. Skipping review."
+      - uses: actions/checkout@v4
+        if: env.API_KEY != '' || env.OAUTH != ''
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        if: env.API_KEY != '' || env.OAUTH != ''
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request for Void, a private aid beside therapy. Read CLAUDE.md first and hold the change to its rules.
+            Focus only on things that would hurt a user or break a rule:
+            - user text, keys or backups leaving the browser for anything but the user's AI provider, or being logged or committed
+            - AI results that create data without a user-confirmed proposal; diagnosis words; helplines or crisis screens
+            - features marked passing without a test that really proves the PRD "Done when" line
+            - band-aid fixes: catch-and-ignore, retry or sleep in place of fixing the cause, special cases, loosened or skipped tests, `any` to silence types. Ask what the root cause is.
+            Skip style and naming. If you find nothing important, say so in one short comment.
+
+            The PR branch is already checked out. Use `gh pr comment` for top-level feedback and
+            `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for specific lines.
+            Only post GitHub comments. Do not approve or request changes.
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
