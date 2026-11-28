@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DEMO } from '../lib/demo';
-import type { Profile, Settings } from '../lib/types';
+import type { People, Profile, Settings } from '../lib/types';
 import type { Vault } from '../lib/store';
 import { SettingsView } from './SettingsView';
+import { Talk } from './Talk';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
 const NAV: [View, string][] = [['talk', 'Talk'], ['board', 'Board'], ['chapters', 'Chapters'], ['feel', 'Feel better'], ['therapy', 'Therapy'], ['settings', 'Settings']];
@@ -15,8 +16,10 @@ const WEEK = 7 * 24 * 3600 * 1000;
 export function Shell(props: RealProps | DemoProps) {
   const [view, setView] = useState<View>('talk');
   const [hideBackup, setHideBackup] = useState(false);
+  const [people, setPeople] = useState<People>({});
   const demo = props.demo === true;
   const real = props.demo ? null : props;
+  useEffect(() => { if (real) real.vault.get<People>('people', 'main').then((p) => setPeople(p ?? {})); }, [real?.vault]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsBackup = !!real && real.settings.backupReminder && !hideBackup &&
     Date.now() - new Date(real.settings.lastBackupAt ?? real.profile.createdAt).getTime() > WEEK;
 
@@ -35,10 +38,10 @@ export function Shell(props: RealProps | DemoProps) {
         {real && !real.settings.apiKey && <div className="banner"><span>Void needs your AI key before it can talk.</span><button onClick={() => setView('settings')}>Add my key</button></div>}
         {needsBackup && <div className="banner"><span>It's been a week. Save a backup so a cleared browser can't take your story.</span>
           <button onClick={() => setView('settings')}>Save a backup</button><button className="link" onClick={() => setHideBackup(true)}>Not now</button></div>}
-        <main className="main"><div className="inner fade" key={view}>
+        <main className="main"><div className={`inner fade ${view === 'talk' ? 'wide-inner' : ''}`} key={view}>
           {view === 'settings'
-            ? (real ? <SettingsView {...real} /> : <Sample title="Settings" body="Your key, lock, backup and delete options live here. They're switched off in the sample so nothing real can be changed." />)
-            : demo ? <DemoView view={view} /> : <RealView view={view} settings={real!.settings} profile={real!.profile} goSettings={() => setView('settings')} />}
+            ? (real ? <SettingsView {...real} people={people} onPeople={setPeople} /> : <Sample title="Settings" body="Your key, lock, backup and delete options live here. They're switched off in the sample so nothing real can be changed." />)
+            : demo ? <DemoView view={view} /> : <RealView view={view} real={real!} people={people} goSettings={() => setView('settings')} />}
         </div></main>
       </div>
     </div>
@@ -54,18 +57,8 @@ const COMING: Record<string, string> = {
   therapy: 'Your brief, therapists, sessions and records will live here.',
 };
 
-function RealView({ view, settings, profile, goSettings }: { view: Exclude<View, 'settings'>; settings: Settings; profile: Profile; goSettings: () => void }) {
-  if (view === 'talk') {
-    const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
-      : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
-    return <>
-      <h1>Talk</h1>
-      <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
-      {settings.apiKey
-        ? <p className="muted">Your key is connected. The conversation itself arrives in the next step of the build, so there's nothing to type into yet.</p>
-        : <div className="notice stack" style={{ marginTop: 16 }}><div>Connect your AI key first, so Void can reply.</div><button className="primary" onClick={goSettings}>Add my key</button></div>}
-    </>;
-  }
+function RealView({ view, real, people, goSettings }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; goSettings: () => void }) {
+  if (view === 'talk') return <Talk vault={real.vault} settings={real.settings} profile={real.profile} people={people} goSettings={goSettings} onSettings={real.onSettings} />;
   return <><h1>{NAV.find(([v]) => v === view)![1]}</h1><p className="muted">{COMING[view]}</p><p className="small muted">This part is built in a later step.</p></>;
 }
 
