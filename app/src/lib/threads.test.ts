@@ -2,7 +2,7 @@ import { activityEvents, listActivity } from './activity';
 import { undoActivity } from './undo';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase, type Vault } from './store';
-import { deleteCard, entities, keepProposal, type Card, type CardProposal } from './cards';
+import { checkCards, deleteCard, entities, keepProposal, type Card, type CardProposal } from './cards';
 import { dismissThreadProposal, drawThread, keepThreadProposal, linkCard, linkPending, listThreadProposals, listThreads, pairKey, pickCandidates, removeThread, threadEvents, type Thread } from './threads';
 import type { Message } from './types';
 
@@ -232,8 +232,27 @@ describe('a new manager is a new person (Vikram: do not overfit to one manager)'
     expect(seen.at(-1)).toContain('Raj (manager, old job, 2025 to 2026)');
   });
 
-  it('a role word is not a person: names must be said in the quoted words', () => {
-    const quoted = 'my manager shouted at me. priya came later.';
-    expect(entities([{ name: 'manager', role: 'manager', span: '' }, { name: 'Dev', role: 'friend', span: '' }, { name: 'Priya', role: 'manager', span: 'now' }], quoted).map((e) => e.name)).toEqual(['Priya']);
+  it('a role word is not a person, and a name must be said as a whole word', () => {
+    const said = 'my manager shouted at me. priya came later. rajesh was there. the device broke.';
+    const who = [{ name: 'manager', role: 'manager', span: '' }, { name: 'Dev', role: 'friend', span: '' }, { name: 'Raj', role: 'x', span: '' }, { name: 'Priya', role: 'manager', span: 'now' }];
+    expect(entities(who, said).map((e) => e.name)).toEqual(['Priya']); // not "Dev" from "device", not "Raj" from "Rajesh"
+  });
+
+  it('who goes through the real card check: an invented name is dropped, a said name is kept', () => {
+    const m = { id: 'm9', day: '2027-11-20', topic: 't', createdAt: '2027-11-20T10:00:00.000Z', role: 'user' as const, text: 'My new manager Priya has a review on Friday and my stomach drops.', source: 'typed' as const };
+    const ok = checkCards({ cards: [{ kind: 'new', title: 'Dread before review', summary: 'Stomach drops.', points: [], sources: [{ id: 'm9', quote: 'my stomach drops' }], tags: {},
+      who: [{ name: 'Priya', role: 'manager', span: 'now' }, { name: 'Raj', role: 'manager', span: 'old' }] }] }, new Map([['m9', m]]), new Set());
+    expect(ok![0].who!.map((w) => w.name)).toEqual(['Priya']);
+  });
+
+  it('a year-old card ranks a little lower than a recent one with the same words, but can still be found', async () => {
+    const vault = await createVault('correct horse battery');
+    const mk = (id: string, createdAt: string): Card => ({ id, title: 'dread before reviews', summary: 'dread before the review', points: [], sources: [], tags: { people: [], feelings: [], places: [] }, createdAt, updatedAt: createdAt });
+    const now = mk('now', '2027-11-20T00:00:00.000Z'), recent = mk('recent', '2027-11-01T00:00:00.000Z'), old = mk('old', '2026-11-01T00:00:00.000Z');
+    const fillers = [1, 2, 3, 4].map((i) => ({ ...mk(`f${i}`, '2027-10-01T00:00:00.000Z'), title: `other ${i}`, summary: `unrelated ${i}` }));
+    for (const c of [now, recent, old, ...fillers]) await vault.put('cards', c.id, c);
+    const picked = (await pickCandidates(vault, null, now)).map((c) => c.id);
+    expect(picked.indexOf('recent')).toBeLessThan(picked.indexOf('old'));
+    expect(picked).toContain('old');
   });
 });

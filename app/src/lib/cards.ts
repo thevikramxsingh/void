@@ -65,7 +65,10 @@ const strs = (x: unknown, max: number): string[] =>
 
 type Draft = Omit<CardProposal, 'id' | 'status' | 'topic' | 'createdAt'>;
 
-/** A person counts only if the user said the name in the words the card quotes, and it is not just a role word. */
+/** A person counts only if the user said the name, as a whole word, in the messages the card comes from, and it is not just a role word. */
+const saidAsWord = (name: string, text: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'iu').test(text);
+
 export function entities(x: unknown, quoted: string): Entity[] {
   if (!Array.isArray(x)) return [];
   const out: Entity[] = [];
@@ -74,7 +77,7 @@ export function entities(x: unknown, quoted: string): Entity[] {
     const role = typeof e?.role === 'string' ? e.role.trim().slice(0, 40) : '';
     const span = typeof e?.span === 'string' ? e.span.trim().slice(0, 60) : '';
     if (!name || name.length > 40 || name.toLowerCase() === role.toLowerCase()) continue;
-    if (!quoted.includes(name.toLowerCase())) continue;
+    if (!saidAsWord(name, quoted)) continue;
     if (!out.some((o) => o.name.toLowerCase() === name.toLowerCase())) out.push({ name, role, span });
   }
   return out;
