@@ -46,8 +46,9 @@ export async function indexMessage(vault: Vault, creds: Creds, msg: Message): Pr
   } catch { return false; }
 }
 
-/** Tunable: cosine at or above this counts as related. Check against real embeddings when a key is first tried. */
-export const MIN_COSINE = 0.5;
+/** Cosine at or above this counts as related. Measured with the real gemini-embedding-001 (npm run eval:real, 2026-11-28):
+ *  related pairs 0.64 to 0.75, unrelated pairs 0.51 to 0.60, so the gap sits near 0.62. Small sample (15 pairs): re-run the eval if the embedding model changes. */
+export const MIN_COSINE = 0.62;
 export const MIN_KEYWORD = 0.34;
 
 export async function searchMemory(vault: Vault, creds: Creds | null, query: string,

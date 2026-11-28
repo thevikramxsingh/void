@@ -46,7 +46,10 @@
       "name": "Inquisitive chat",
       "milestone": "M2",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/evals/real-ai.eval.ts",
+        "match": "8 of 10 replies are one specific question"
+      }
     },
     {
       "id": "F6",
@@ -62,8 +65,11 @@
       "id": "F7",
       "name": "Conversation memory",
       "milestone": "M2",
-      "passes": false,
-      "test": null
+      "passes": true,
+      "test": {
+        "file": "app/evals/real-ai.eval.ts",
+        "match": "what did I say about sleep last month?"
+      }
     },
     {
       "id": "F8",

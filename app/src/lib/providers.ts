@@ -47,7 +47,7 @@ export async function checkKey(provider: ProviderId, rawKey: string, fetchImpl: 
 
 /** Model names live here only. Check them against each provider's current docs when a real key is first tried. */
 export const MODELS: Record<ProviderId, { chat: string; embed: string }> = {
-  gemini: { chat: 'gemini-2.5-flash', embed: 'gemini-embedding-001' },
+  gemini: { chat: 'gemini-3.5-flash', embed: 'gemini-embedding-001' },
   openai: { chat: 'gpt-4o-mini', embed: 'text-embedding-3-small' },
 };
 
