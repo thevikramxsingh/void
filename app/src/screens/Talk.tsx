@@ -8,6 +8,8 @@ import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
 import { whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
+import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
+import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void }
 
@@ -21,6 +23,10 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
+  const [group, setGroup] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [voiceBusy, setVoiceBusy] = useState<'' | 'transcribing' | 'saving'>('');
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     vault.list<Message>('messages').then((all) => {
@@ -33,6 +39,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [msgs, busy]);
 
   const justListen = !!settings.justListen;
+  const creds = { provider: settings.provider, apiKey: settings.apiKey };
   const toggleListen = async () => { const s = { ...settings, justListen: !justListen }; await vault.put('settings', 'main', s); onSettings(s); };
 
   const save = useCallback(async (m: Message) => { await vault.put('messages', m.id, m); setMsgs((cur) => [...(cur ?? []), m]); }, [vault]);
@@ -43,7 +50,6 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
     setBusy(true); setErr('');
     const now = new Date();
     const mine: Message = { id: rid(), day: dayOf(now), topic, createdAt: now.toISOString(), role: 'user', text: t, source: 'typed' };
-    const creds = { provider: settings.provider, apiKey: settings.apiKey };
     try {
       const history = msgs.filter((m) => m.topic === topic);
       // Search first, so the new message can't find itself.
@@ -60,13 +66,50 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
     } finally { setBusy(false); }
   }
 
+  /** One AI call; the result is only a draft on screen until the user saves it. */
+  async function onAudio(file: File, seconds: number | null, source: 'voice' | 'file') {
+    setErr('');
+    const ok = checkAudio(file, settings.provider, seconds);
+    if (!ok.ok) { setErr(ok.message); return; }
+    setVoiceBusy('transcribing');
+    try {
+      const d = await transcribe(creds, file, { mime: ok.mime, uploadName: ok.uploadName, group, source });
+      void bumpUsage(vault);
+      setDraft(d);
+    } catch (e) {
+      setErr(e instanceof ProviderError ? e.message : "Void couldn't write out this voice note. Try again in a moment.");
+    } finally { setVoiceBusy(''); }
+  }
+
+  async function saveVoice(d: Draft, keepOthers: boolean) {
+    setVoiceBusy('saving'); setErr('');
+    try {
+      const m = await confirmVoice(vault, d, { topic, keepOthers });
+      setMsgs((cur) => [...(cur ?? []), m]); setDraft(null);
+      void indexMessage(vault, creds, m); // best effort, in the background
+    } catch { setErr("Void couldn't save this. Your transcript is still here."); }
+    finally { setVoiceBusy(''); }
+  }
+
+  const voiceOn = canTranscribe(settings.provider);
+  const dropProps = voiceOn ? {
+    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } },
+    onDragLeave: (e: React.DragEvent) => { if (e.currentTarget === e.target) setDragging(false); },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); setDragging(false);
+      const f = e.dataTransfer.files?.[0];
+      if (!f || draft || voiceBusy || busy) return;
+      void audioSeconds(f).then((s) => onAudio(f, s, 'file'));
+    },
+  } : {};
+
   if (!msgs) return null;
   const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
     : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
   const hasKey = isReady(settings.provider, settings.apiKey);
 
   return (
-    <div className="talk">
+    <div className={`talk ${dragging ? 'dropping' : ''}`} {...dropProps}>
       <div className="row spread">
         <h1>Talk</h1>
         <div className="row">
@@ -86,17 +129,23 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
           </div>;
         })}
         {busy && <div className="muted small" role="status">Void is thinking…</div>}
+        {voiceBusy === 'transcribing' && <div className="muted small" role="status">Writing out your voice note…</div>}
+        {draft && <VoiceDraft draft={draft} saving={voiceBusy === 'saving'} onSave={(d, k) => void saveVoice(d, k)} onDiscard={() => setDraft(null)} />}
         <div ref={end} />
       </div>
       {!hasKey
         ? <div className="notice stack"><div>Connect your AI key first, so Void can reply.</div><button className="primary" onClick={goSettings}>Add my key</button></div>
         : <div className="composer stack">
           {err && <div className="err small" role="alert">{err}</div>}
+          {dragging && <div className="notice small">Drop the audio here</div>}
           <textarea aria-label="Write to Void" rows={3} placeholder={justListen ? 'Say whatever is on your mind. Void will just listen.' : 'What is on your mind?'} value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
           <div className="row spread"><span className="small muted">Enter to send, Shift+Enter for a new line</span>
             <button className="primary" disabled={!text.trim() || busy} onClick={() => void send()}>Send</button></div>
+          {voiceOn
+            ? <VoiceBar disabled={busy || !!voiceBusy || !!draft} group={group} onGroup={setGroup} onAudio={(f, s, src) => void onAudio(f, s, src)} onError={setErr} />
+            : <div className="small muted">Voice notes need an OpenAI or Google key. <button className="link small" onClick={goSettings}>Change in Settings</button></div>}
         </div>}
     </div>
   );

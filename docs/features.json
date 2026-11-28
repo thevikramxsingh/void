@@ -76,7 +76,10 @@
       "name": "Voice notes",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/voice.test.ts",
+        "match": "a WhatsApp .opus voice note becomes a draft transcript, and nothing is saved before the user confirms"
+      }
     },
     {
       "id": "F9",

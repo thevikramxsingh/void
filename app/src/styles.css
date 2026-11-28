@@ -69,3 +69,13 @@ textarea { font: inherit; width: 100%; padding: 12px 14px; border-radius: 10px; 
 a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 a.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .right > .main { flex: 1; min-height: 0; }
+
+/* Voice notes (F8). Unsure words get a dotted underline, not a bright fill, to keep the screen quiet. */
+.voicebar { margin-top: 10px; }
+button.mic { min-width: 210px; }
+button.mic.on { border-color: var(--accent); color: var(--accent); }
+.timer { font-variant-numeric: tabular-nums; margin-left: 6px; }
+mark { background: none; color: inherit; text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.voicedraft { margin: 12px 0; }
+.voicedraft .turn p { margin: 0; }
+.talk.dropping .composer { border-top-color: var(--accent); }

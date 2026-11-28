@@ -20,6 +20,8 @@ try {
   await page.route('**/generativelanguage.googleapis.com/**', (route) => {
     const u = route.request().url(); calls.push(u);
     if (u.includes('batchEmbedContents')) return route.fulfill({ json: { embeddings: JSON.parse(route.request().postData()).requests.map(() => ({ values: [0.1, 0.2, 0.3] })) } });
+    if (u.includes('generateContent') && route.request().postData().includes('inlineData'))
+      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ turns: [{ speaker: 'Speaker 1', text: 'Sunday lunch with my sister felt tense again.' }], unclear: ['tense'] }) }] } }] } });
     if (u.includes('generateContent')) return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Which part of that review is still with you? And how did your body feel?', flags: { overthinking: true } }) }] } }] } });
     return route.fulfill({ json: { models: [] } });
   });
@@ -54,9 +56,29 @@ try {
   await page.getByText('Just listen').click();
   await page.waitForFunction(() => document.querySelector('.talk input[type=checkbox]')?.checked);
 
+  // F8: a WhatsApp .opus voice note dragged in becomes a draft, and is saved only when the user confirms.
+  const voiceStart = Date.now();
+  await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([new Uint8Array([79, 103, 103, 83, 0, 2])], 'PTT-20261128-WA0003.opus', { type: '' }));
+    const talk = document.querySelector('.talk');
+    talk.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    talk.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+  });
+  await page.getByText('Check the transcript', { exact: true }).waitFor();
+  await page.getByText("I couldn't hear parts of this clearly. Please check the transcript.").waitFor();
+  assert.equal(await page.locator('.voicedraft mark').innerText(), 'tense', 'the unsure word is marked');
+  assert.equal(await page.locator('.thread .bubble.you', { hasText: 'Sunday lunch' }).count(), 0, 'nothing is saved before the user confirms');
+  await page.locator('.voicedraft').getByText('Edit').click();
+  await page.getByLabel('Transcript part 1').fill('Sunday lunch with my sister felt tense again, like last time.');
+  await page.getByText('Save transcript').click();
+  await page.locator('.thread .bubble.you', { hasText: 'like last time.' }).waitFor();
+  assert.ok(Date.now() - voiceStart < 60_000, 'confirmed in under a minute (AI mocked)');
+
   await page.reload();
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByText('Review went badly today').waitFor();
+  await page.getByText('like last time.').waitFor(); // the confirmed voice note survived lock and reload
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
