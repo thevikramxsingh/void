@@ -164,15 +164,22 @@ try {
   await page.getByLabel('Edit this line').fill('I want help speaking up in reviews.');
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Write a new version' }).click();
-  await page.getByText('Version 2').waitFor();
+  await page.getByText(/^Version 2, /).waitFor();
   await page.getByRole('article', { name: "What I'd like help with" }).getByText('I want help speaking up in reviews.').waitFor();
   assert.equal(rec.briefCalls, 2, 'one AI call per version');
+  // Share: the PDF downloads with the version in its name, and the share is recorded.
+  await page.getByLabel('Name on the brief').fill('Meera');
+  await page.getByLabel('Who is it for (for your own record)').fill('Dr Rao');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
+  assert.equal(dl.suggestedFilename(), 'void-brief-v2.pdf');
+  await page.getByRole('region', { name: 'Shared' }).getByText(/Version 2, PDF saved, to Dr Rao/).waitFor();
   await page.getByRole('button', { name: 'v1', exact: true }).click();
-  await page.getByText('Version 1').waitFor();
+  await page.getByText(/^Version 1, /).waitFor();
   await page.reload();
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByText('Therapy', { exact: true }).first().click();
-  await page.getByText('Version 2').waitFor(); // briefs survive lock and reload
+  await page.getByText(/^Version 2, \d/).waitFor(); // briefs survive lock and reload
+  await page.getByRole('region', { name: 'Shared' }).getByText(/Dr Rao/).waitFor(); // and so does the record of what was shared
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

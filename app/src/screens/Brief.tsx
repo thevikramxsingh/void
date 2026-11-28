@@ -2,6 +2,9 @@
 import { useEffect, useState } from 'react';
 import type { Vault } from '../lib/store';
 import type { Creds } from '../lib/jobs';
+import { listCards, type Card } from '../lib/cards';
+import { listThreads, type Thread } from '../lib/threads';
+import { briefPdf, emailUrl, listShares, logShare, pdfName, shareEvents, whatsappShareUrl, type ShareHow, type ShareRecord } from '../lib/share';
 import { addLine, briefEvents, compareBriefs, editLine, generateBrief, listBriefs, removeLine, SECTIONS, SECTION_TITLES, type Brief, type SectionKey } from '../lib/brief';
 
 export function BriefView({ vault, creds }: { vault: Vault; creds: Creds | null }) {
@@ -51,7 +54,9 @@ export function BriefView({ vault, creds }: { vault: Vault; creds: Creds | null 
         {compare && older && <Changes older={older} newer={cur} />}
         {SECTIONS.map((k) => <Section key={k} vault={vault} brief={cur} k={k} editable={isLatest} />)}
         {!isLatest && <p className="small muted">This is an older version. Open the newest one to change it.</p>}
+        <Share vault={vault} brief={cur} />
       </>}
+      <Shared vault={vault} />
     </section>
   );
 }
@@ -89,4 +94,56 @@ function Section({ vault, brief, k, editable }: { vault: Vault; brief: Brief; k:
       <button disabled={!adding.trim()} onClick={() => { void addLine(brief, k, adding, vault); setAdding(''); }}>Add</button>
     </div>}
   </article>;
+}
+
+/** Download the PDF, or open an email or WhatsApp draft. Browsers can't attach the file, so it is downloaded and the user attaches it. */
+function Share({ vault, brief }: { vault: Vault; brief: Brief }) {
+  const [name, setName] = useState('');
+  const [to, setTo] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [withThreads, setWithThreads] = useState(false);
+  const [note, setNote] = useState('');
+  const go = async (how: ShareHow) => {
+    const url = how === 'whatsapp' ? whatsappShareUrl(phone, name, brief.version) : how === 'email' ? emailUrl(email, name, brief.version) : '';
+    if (how === 'whatsapp' && !url) { setNote('Add a WhatsApp number first, with the country code.'); return; }
+    if (how === 'email' && !email.trim()) { setNote('Add an email address first.'); return; }
+    const [cards, threads]: [Card[], Thread[]] = await Promise.all([listCards(vault), listThreads(vault)]);
+    const bytes = briefPdf(brief, { name, threads: withThreads }, cards, threads);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = pdfName(brief);
+    document.body.appendChild(a); a.click(); a.remove();
+    await logShare(vault, { briefId: brief.id, briefVersion: brief.version, to: to.trim() || (how === 'email' ? email.trim() : how === 'whatsapp' ? phone.trim() : 'Saved to my device'), how, threads: withThreads });
+    setNote(how === 'download' ? 'The PDF is saved to your downloads.' : `The PDF is saved to your downloads. Your browser can't attach it for you, so attach it to the ${how === 'email' ? 'email' : 'WhatsApp message'} that opens.`);
+    if (url) window.open(url, '_blank', 'noopener');
+  };
+  return <article className="item stack" aria-label="Share this version">
+    <h3>Share version {brief.version}</h3>
+    <label className="stack small"><span>Name on the brief</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} /></label>
+    <label className="stack small"><span>Who is it for (for your own record)</span><input type="text" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+    <label className="check small"><input type="checkbox" checked={withThreads} onChange={(e) => setWithThreads(e.target.checked)} /><span>Also include the links between my cards (off unless you tick it)</span></label>
+    <div className="row"><button className="primary" onClick={() => void go('download')}>Download PDF</button></div>
+    <div className="row"><input type="email" aria-label="Email address" placeholder="Their email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button onClick={() => void go('email')}>Email it</button></div>
+    <div className="row"><input type="text" aria-label="WhatsApp number" placeholder="Their WhatsApp number" value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <button onClick={() => void go('whatsapp')}>WhatsApp it</button></div>
+    {note && <div className="small muted" role="status">{note}</div>}
+  </article>;
+}
+
+/** Every share, so the user can see exactly what went where and when. */
+function Shared({ vault }: { vault: Vault }) {
+  const [rows, setRows] = useState<ShareRecord[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => void listShares(vault).then((r) => { if (live) setRows(r); });
+    load(); shareEvents.addEventListener('change', load);
+    return () => { live = false; shareEvents.removeEventListener('change', load); };
+  }, [vault]);
+  if (!rows.length) return null;
+  const how: Record<ShareHow, string> = { download: 'PDF saved', email: 'Email', whatsapp: 'WhatsApp' };
+  return <section className="stack" aria-label="Shared">
+    <h2>Shared</h2>
+    <ul className="small">{rows.map((r) => <li key={r.id}>Version {r.briefVersion}, {how[r.how]}, to {r.to}, {new Date(r.createdAt).toLocaleString()}{r.threads ? ', with links between cards' : ''}</li>)}</ul>
+  </section>;
 }
