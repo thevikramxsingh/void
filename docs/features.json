@@ -128,7 +128,10 @@
       "milestone": "M4",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/share.test.ts",
+        "match": "email and WhatsApp drafts carry the message; every share is logged with who, how and when"
+      }
     },
     {
       "id": "F13",
