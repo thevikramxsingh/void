@@ -41,3 +41,7 @@ Other commands: `npm run dev` for development, `npm test` for the tests. On a Ma
 ## A note on safety
 
 Void has no helpline or crisis-line integrations by design. If you are in danger or thinking of harming yourself, please contact local emergency services or someone you trust.
+
+## License
+
+[MIT](LICENSE)
