@@ -11,7 +11,7 @@ You are building ONE feature of Void. Follow this routine exactly. Do not ask Vi
 6. Run `./scripts/check.sh`. It must pass.
 7. Only if the test shows the Done-when line, set `"passes": true` for this one feature. If the line needs a real AI model or a human to prove (the PRD says so), leave it false and write why in progress.md.
 8. Append one line to `docs/progress.md` (newest first): what changed, what is next, what is blocked.
-9. Log every technical call in `docs/decisions.md`, one line each, with the reason.
+9. Log every technical call in `docs/decisions.md`, one line each: the choice, the reason, the alternative you rejected, the drawback. Write anything that went wrong or surprised you as a `LEARNED:` line in `docs/progress.md` (what happened, root cause, what changed).
 10. Commit with a clear message. A commit that starts with "fix" needs `Root cause:`, `Not a band-aid because:`, `Alternatives:` in the body.
 11. Stop. Do not start another feature. Do not push. Do not touch `main`.
 
