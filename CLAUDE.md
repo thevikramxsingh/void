@@ -10,6 +10,7 @@ Owner and only developer: Vikram. Public repo, so never commit secrets or person
 
 ## Commands (run in `app/`)
 - `npm ci` then `npm test` (vitest), `npm run build` (types + bundle), `npm run dev`.
+- `npm run e2e` runs the browser walk-through with the AI mocked (needs Playwright's Chromium; on a machine with one elsewhere set `CHROMIUM_PATH`). Run it before finishing a milestone.
 - `./scripts/check.sh` runs privacy scan, types and tests. A Stop hook runs it, so "done" is blocked while it fails.
 
 ## Rules that must never break
