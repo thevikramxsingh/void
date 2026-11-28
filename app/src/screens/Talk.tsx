@@ -10,13 +10,17 @@ import { whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
+import { extractCards } from '../lib/cards';
+import { CardTray } from './Cards';
 
-interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void }
+interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
 const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const newTopic = () => `t-${rid()}`;
+/** A session ends when the user leaves Talk, starts a new topic, or is idle this long (agent plan 3.1). */
+const IDLE_MS = 10 * 60 * 1000;
 
-export function Talk({ vault, settings, profile, people, goSettings, onSettings }: Props) {
+export function Talk({ vault, settings, profile, people, goSettings, onSettings, focus }: Props) {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [topic, setTopic] = useState(newTopic);
   const [text, setText] = useState('');
@@ -28,18 +32,39 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   const [voiceBusy, setVoiceBusy] = useState<'' | 'transcribing' | 'saving'>('');
   const [dragging, setDragging] = useState(false);
 
+  const justListen = !!settings.justListen;
+  const creds = { provider: settings.provider, apiKey: settings.apiKey };
+  const hasKey = isReady(settings.provider, settings.apiKey);
+
+  // Cards (F9): one card run when a session ends. Failures are shown by the tray and the messages stay pending for the next run.
+  const ending = useRef({ topic, creds, hasKey });
+  ending.current = { topic, creds, hasKey };
+  const endSession = useCallback((t: string) => {
+    const { creds: c, hasKey: k } = ending.current;
+    if (k) extractCards(vault, c, t).catch(() => { /* reported through cardEvents 'failed' */ });
+  }, [vault]);
+
   useEffect(() => {
     vault.list<Message>('messages').then((all) => {
       all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       setMsgs(all);
       const last = all[all.length - 1];
-      if (last && last.day === dayOf(new Date())) setTopic(last.topic); // same day: carry on
+      const current = last && last.day === dayOf(new Date()) ? last.topic : null;
+      if (current) setTopic(current); // same day: carry on
+      // Sessions that ended while Void was closed (tab shut, earlier days) still get their card run.
+      for (const t of new Set(all.map((m) => m.topic))) if (t !== current) endSession(t);
     });
-  }, [vault]);
-  useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [msgs, busy]);
-
-  const justListen = !!settings.justListen;
-  const creds = { provider: settings.provider, apiKey: settings.apiKey };
+    return () => endSession(ending.current.topic); // leaving Talk ends the session
+  }, [vault, endSession]);
+  useEffect(() => {
+    if (!msgs?.length) return;
+    const id = setTimeout(() => endSession(ending.current.topic), IDLE_MS);
+    return () => clearTimeout(id);
+  }, [msgs, endSession]);
+  useEffect(() => {
+    if (focus && msgs) document.getElementById(`m-${focus}`)?.scrollIntoView?.({ block: 'center' });
+    else end.current?.scrollIntoView?.({ block: 'end' });
+  }, [msgs, busy, focus]);
   const toggleListen = async () => { const s = { ...settings, justListen: !justListen }; await vault.put('settings', 'main', s); onSettings(s); };
 
   const save = useCallback(async (m: Message) => { await vault.put('messages', m.id, m); setMsgs((cur) => [...(cur ?? []), m]); }, [vault]);
@@ -87,6 +112,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
       const { mine, reply } = await confirmVoice(vault, d, { topic, keepOthers });
       setMsgs((cur) => [...(cur ?? []), mine, ...(reply ? [reply] : [])]); setDraft(null);
       void indexMessage(vault, creds, mine); // best effort, in the background
+      endSession(topic); // a confirmed voice note gets its card run straight away
     } catch { setErr("Void couldn't save this. Your transcript is still here."); }
     finally { setVoiceBusy(''); }
   }
@@ -106,7 +132,6 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
   if (!msgs) return null;
   const hello = profile.therapy === 'yes' ? "Hi. I'm here to help you get your thoughts in order between sessions."
     : profile.therapy === 'never' ? "Hi. This is a quiet place to find words for what's going on." : "Hi. This is a quiet place to sort out what's on your mind.";
-  const hasKey = isReady(settings.provider, settings.apiKey);
 
   return (
     <div className={`talk ${dragging ? 'dropping' : ''}`} {...dropProps}>
@@ -114,9 +139,10 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
         <h1>Talk</h1>
         <div className="row">
           <label className="check small" title="Void only acknowledges and asks nothing"><input type="checkbox" checked={justListen} onChange={toggleListen} /><span>Just listen</span></label>
-          <button className="link" onClick={() => { setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
+          <button className="link" onClick={() => { endSession(topic); setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
         </div>
       </div>
+      <CardTray vault={vault} />
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
         {msgs.map((m, i) => {
@@ -124,7 +150,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings 
           return <div key={m.id}>
             {(!prev || prev.day !== m.day) && <div className="daymark small muted">{m.day === dayOf(new Date()) ? 'Today' : m.day}</div>}
             {prev && prev.topic !== m.topic && <div className="daymark small muted">New topic</div>}
-            <div className={`bubble ${m.role === 'user' ? 'you' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
+            <div id={`m-${m.id}`} className={`bubble ${m.role === 'user' ? 'you' : ''} ${focus === m.id ? 'focused' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
             {m.role === 'void' && m.flags?.heavy && <Offer people={people} goSettings={goSettings} />}
           </div>;
         })}

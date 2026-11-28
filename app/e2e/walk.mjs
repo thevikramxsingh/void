@@ -15,13 +15,20 @@ for (let i = 0; i < 50; i++) { try { await fetch(URL_); break; } catch { await n
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 try {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
-  const calls = [], hosts = new Set();
+  const calls = [], hosts = new Set(), cardCalls = [];
   page.on('request', (r) => { const h = new URL(r.url()).host; if (!r.url().startsWith(URL_.slice(0, -1))) hosts.add(h); });
   await page.route('**/generativelanguage.googleapis.com/**', (route) => {
     const u = route.request().url(); calls.push(u);
     if (u.includes('batchEmbedContents')) return route.fulfill({ json: { embeddings: JSON.parse(route.request().postData()).requests.map(() => ({ values: [0.1, 0.2, 0.3] })) } });
     if (u.includes('generateContent') && route.request().postData().includes('inlineData'))
       return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ turns: [{ speaker: 'Speaker 1', text: 'Sunday lunch with my sister felt tense again.' }], unclear: ['tense'] }) }] } }] } });
+    if (u.includes('generateContent') && route.request().postData().includes("Void's card writer")) {
+      const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; cardCalls.push(said);
+      const id = said.match(/\[([^\]]+)\] You: Review went badly/)?.[1];
+      const cards = id ? [{ kind: 'new', title: 'Froze in the review', summary: 'The review went badly and I replayed it.', points: ['I froze again'],
+        sources: [{ id, quote: 'I froze again' }], tags: { people: [], feelings: ['froze'], places: ['work'] } }] : [];
+      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ cards }) }] } }] } });
+    }
     if (u.includes('generateContent')) return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Which part of that review is still with you? And how did your body feel?', flags: { overthinking: true } }) }] } }] } });
     return route.fulfill({ json: { models: [] } });
   });
@@ -52,6 +59,23 @@ try {
   await page.getByRole('button', { name: 'Save' }).first().click();
   await page.getByText('Talk', { exact: true }).first().click();
   assert.match(await page.getByText('Talk to Kabir').getAttribute('href'), /^https:\/\/wa\.me\/919876543210\?text=/);
+
+  // F9: leaving Talk ended the session, so Void proposed a card. It is only a proposal until Keep.
+  await page.getByText('Void noticed 1 thing').waitFor();
+  assert.equal(cardCalls.length, 1, 'one card call for the session');
+  assert.ok(!cardCalls[0].includes('kill myself'), 'heavy-moment messages are not sent for cards');
+  const keptCards = () => page.locator('article[aria-label^="Card:"]').count();
+  await page.getByText('Board', { exact: true }).first().click();
+  await page.getByText('Void noticed 1 thing').waitFor();
+  assert.equal(await keptCards(), 0, 'no card is created without a Keep');
+  await page.locator('article.proposal').getByText('Keep', { exact: true }).click();
+  await page.locator('article[aria-label="Card: Froze in the review"]').waitFor();
+  assert.equal(await page.getByText('Void noticed').count(), 0, 'the tray empties after Keep');
+  await page.getByText('The whole story').click();
+  await page.locator('.story', { hasText: 'Review went badly today. I froze again and replayed it all evening.' }).waitFor();
+  await page.getByText('Go to this message').click();
+  await page.locator('.bubble.focused', { hasText: 'Review went badly today' }).waitFor(); // the card links back to the exact message
+  await page.getByText('Talk', { exact: true }).first().click();
 
   await page.getByText('Just listen').click();
   await page.waitForFunction(() => document.querySelector('.talk input[type=checkbox]')?.checked);
@@ -100,6 +124,9 @@ try {
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByText('Review went badly today').waitFor();
   await page.getByText('like last time.').waitFor(); // the confirmed voice note survived lock and reload
+  await page.getByText('Board', { exact: true }).first().click();
+  await page.locator('article[aria-label="Card: Froze in the review"]').waitFor(); // the kept card survived too
+  assert.equal(await page.getByText('Void noticed').count(), 0, 'nothing is proposed twice');
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

@@ -19,4 +19,8 @@ export async function runJson<T>(creds: Creds, system: string, turns: Turn[], va
   throw new JobFailed();
 }
 
+/** Code check shared by every job: Void never names a disorder or diagnoses. */
+const DIAGNOSIS = /\b(depress(ed|ion|ive)|bipolar|ptsd|adhd|ocd|schizo\w*|borderline|anxiety disorder|panic disorder|diagnos\w*)\b/i;
+export const hasDiagnosis = (text: string): boolean => DIAGNOSIS.test(text);
+
 export { ProviderError };

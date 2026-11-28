@@ -1,5 +1,5 @@
 // The chat reply (F5), "Just listen", and the heavy-moment guard (F6). One AI call per message.
-import { runJson, type Creds } from './jobs';
+import { hasDiagnosis, runJson, type Creds } from './jobs';
 import { HEAVY_LINE, localHeavy } from './heavy';
 import type { Hit } from './memory';
 import type { Flags, Message, TherapyStatus } from './types';
@@ -25,8 +25,6 @@ ${mem}
 Answer with only this JSON object: {"reply": string, "flags": {"overthinking": boolean, "low_mood": boolean, "heavy": boolean, "moment": boolean}}`;
 }
 
-const DIAGNOSIS = /\b(depress(ed|ion|ive)|bipolar|ptsd|adhd|ocd|schizo\w*|borderline|anxiety disorder|panic disorder|diagnos\w*)\b/i;
-
 /** Exactly one question and nothing after it. */
 export function oneQuestion(t: string): string {
   const i = t.indexOf('?');
@@ -40,7 +38,7 @@ export function noQuestions(t: string): string {
 
 function validate(x: unknown): { reply: string; flags: Flags } | null {
   const o = x as any;
-  if (!o || typeof o.reply !== 'string' || !o.reply.trim() || DIAGNOSIS.test(o.reply)) return null;
+  if (!o || typeof o.reply !== 'string' || !o.reply.trim() || hasDiagnosis(o.reply)) return null;
   const f = o.flags ?? {};
   return { reply: o.reply.trim(), flags: { overthinking: f.overthinking === true, lowMood: f.low_mood === true, heavy: f.heavy === true, moment: f.moment === true } };
 }

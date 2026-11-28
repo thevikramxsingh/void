@@ -86,7 +86,10 @@
       "name": "Cards",
       "milestone": "M3",
       "passes": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/cards.test.ts",
+        "match": "every card links back to the exact messages it came from, and no card is created without a Keep"
+      }
     },
     {
       "id": "F10",

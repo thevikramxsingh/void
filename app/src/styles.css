@@ -79,3 +79,12 @@ mark { background: none; color: inherit; text-decoration: underline dotted var(-
 .voicedraft { margin: 12px 0; }
 .voicedraft .turn p { margin: 0; }
 .talk.dropping .composer { border-top-color: var(--accent); }
+
+/* Cards (F9) and the shared proposal tray. Flat: a border, no fill, no shadow. */
+.tray { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+.talk > .tray { max-height: 40%; overflow: auto; flex-shrink: 0; }
+.proposal { margin: 0; }
+.quotes { padding-left: 1.1em; margin: 0; } .quotes li { margin: 2px 0; }
+.change s { color: var(--muted); }
+.story { padding-left: 1.2em; } .story p { margin: 2px 0; }
+.bubble.focused { border-color: var(--accent); }
