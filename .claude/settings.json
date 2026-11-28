@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "./scripts/check.sh" } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "jq -r '.tool_input.command' | grep -qE 'git (add|commit)[^|;&]*(\\.env|\\.void)' && { echo 'Blocked: never commit .env or backup files (public repo).' >&2; exit 2; } || exit 0" } ] }
+    ]
+  }
+}

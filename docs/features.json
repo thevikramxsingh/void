@@ -1,0 +1,155 @@
+{
+  "note": "One entry per PRD feature. Only change 'passes'. Done-when lines are in docs/prd.md section 8.",
+  "features": [
+    {
+      "id": "F1",
+      "name": "Welcome and setup",
+      "milestone": "M1",
+      "passes": true
+    },
+    {
+      "id": "F2",
+      "name": "Bring your own key",
+      "milestone": "M1",
+      "passes": true
+    },
+    {
+      "id": "F3",
+      "name": "Demo mode",
+      "milestone": "M1",
+      "passes": true
+    },
+    {
+      "id": "F4",
+      "name": "Lock, backup, restore and delete",
+      "milestone": "M1",
+      "passes": true
+    },
+    {
+      "id": "F5",
+      "name": "Inquisitive chat",
+      "milestone": "M2",
+      "passes": false
+    },
+    {
+      "id": "F6",
+      "name": "Void steps back (heavy moments)",
+      "milestone": "M2",
+      "passes": false
+    },
+    {
+      "id": "F7",
+      "name": "Conversation memory",
+      "milestone": "M2",
+      "passes": false
+    },
+    {
+      "id": "F8",
+      "name": "Voice notes",
+      "milestone": "M3",
+      "passes": false
+    },
+    {
+      "id": "F9",
+      "name": "Cards",
+      "milestone": "M3",
+      "passes": false
+    },
+    {
+      "id": "F10",
+      "name": "Threads board",
+      "milestone": "M3",
+      "passes": false
+    },
+    {
+      "id": "F11",
+      "name": "Versioned STAR brief",
+      "milestone": "M4",
+      "passes": false
+    },
+    {
+      "id": "F12",
+      "name": "PDF and sharing",
+      "milestone": "M4",
+      "passes": false
+    },
+    {
+      "id": "F13",
+      "name": "Chapters and episodes",
+      "milestone": "M5",
+      "passes": false
+    },
+    {
+      "id": "F14",
+      "name": "Formative moments",
+      "milestone": "M5",
+      "passes": false
+    },
+    {
+      "id": "F15",
+      "name": "Two story views",
+      "milestone": "M5",
+      "passes": false
+    },
+    {
+      "id": "F16",
+      "name": "Overthinking and low-mood detection",
+      "milestone": "M6",
+      "passes": false
+    },
+    {
+      "id": "F17",
+      "name": "This helped last time",
+      "milestone": "M6",
+      "passes": false
+    },
+    {
+      "id": "F18",
+      "name": "Wins flash",
+      "milestone": "M6",
+      "passes": false
+    },
+    {
+      "id": "F19",
+      "name": "Habit tracker",
+      "milestone": "M6",
+      "passes": false
+    },
+    {
+      "id": "F20",
+      "name": "Safe-space person and the 8-minute nudge",
+      "milestone": "M7",
+      "passes": false
+    },
+    {
+      "id": "F21",
+      "name": "Booster sessions and pings",
+      "milestone": "M7",
+      "passes": false
+    },
+    {
+      "id": "F22",
+      "name": "Just talk to your therapist?",
+      "milestone": "M7",
+      "passes": false
+    },
+    {
+      "id": "F23",
+      "name": "Session tracker and trends",
+      "milestone": "M8",
+      "passes": false
+    },
+    {
+      "id": "F24",
+      "name": "Records hub",
+      "milestone": "M8",
+      "passes": false
+    },
+    {
+      "id": "F25",
+      "name": "Preferences vs what works",
+      "milestone": "M8",
+      "passes": false
+    }
+  ]
+}
