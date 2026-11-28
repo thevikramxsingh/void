@@ -31,6 +31,15 @@ await page.route('**/generativelanguage.googleapis.com/**', (route) => {
         sources: [{ id: sleepId, quote: 'I keep lying awake at 3 am replaying what my manager said' }], tags: { people: ['manager'], feelings: ['restless'], places: ['home'] } }] : [];
     return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ cards }) }] } }] } });
   }
+  if (u.includes('generateContent') && route.request().postData().includes("Void's brief writer")) {
+    rec.briefCalls = (rec.briefCalls ?? 0) + 1;
+    const said = JSON.parse(route.request().postData()).systemInstruction?.parts?.[0]?.text ?? route.request().postData();
+    const id = said.match(/- ([^:\s]+): Froze in the review/)?.[1];
+    const mk = (text, quote) => ({ text, card: id, quote });
+    const brief = { overview: [mk('I freeze when my manager puts me on the spot.', 'I froze again')], help: [mk('I want to stop freezing in reviews.', 'I froze again')],
+      situation: [mk('My manager made a review go badly.', 'My manager made the review go badly')], task: [], action: [], result: [mk('I still freeze.', 'I froze again')] };
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(brief) }] } }] } });
+  }
   if (u.includes('generateContent') && route.request().postData().includes("Void's thread finder")) {
     const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; rec.threadCalls.push(said);
     const other = said.match(/Other cards:\n\[([^\]]+)\] \([^)]*\) Froze in the review/)?.[1];

@@ -5,6 +5,7 @@ import type { Vault } from '../lib/store';
 import { SettingsView } from './SettingsView';
 import { Talk } from './Talk';
 import { Board } from './Board';
+import { BriefView } from './Brief';
 import { isReady } from '../lib/providers';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
@@ -58,7 +59,7 @@ const COMING: Record<string, string> = {
   board: 'Your cards and the lines between them will show up here once you start talking.',
   chapters: 'Chapters of your story will show up here as Void learns what matters most to you.',
   feel: 'Coping ideas, wins and your daily habits will live here.',
-  therapy: 'Your brief, therapists, sessions and records will live here.',
+  therapy: 'Your therapists, sessions and records will live here.',
 };
 
 function RealView({ view, real, people, goSettings, focus, openMessage }: { view: Exclude<View, 'settings'>; real: RealProps; people: People; goSettings: () => void; focus: string | null; openMessage: (id: string) => void }) {
@@ -66,6 +67,10 @@ function RealView({ view, real, people, goSettings, focus, openMessage }: { view
   if (view === 'board') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
     return <Board vault={real.vault} creds={creds} onOpenMessage={openMessage} />;
+  }
+  if (view === 'therapy') {
+    const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
+    return <><h1>Therapy</h1><BriefView vault={real.vault} creds={creds} /></>;
   }
   return <><h1>{NAV.find(([v]) => v === view)![1]}</h1><p className="muted">{COMING[view]}</p><p className="small muted">This part is built in a later step.</p></>;
 }
