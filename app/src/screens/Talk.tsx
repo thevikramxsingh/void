@@ -6,21 +6,21 @@ import { respond } from '../lib/chat';
 import { dayOf, indexMessage, searchMemory } from '../lib/memory';
 import { ProviderError, isReady } from '../lib/providers';
 import { JobFailed } from '../lib/jobs';
-import { whatsappUrl } from '../lib/people';
+import { needsCheck, offerable, whatsappUrl } from '../lib/people';
 import { bumpUsage } from '../lib/usage';
 import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from '../lib/voice';
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
 import { extractCards } from '../lib/cards';
 import { CardTray } from './Cards';
 
-interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
+interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; onPeople: (p: People) => void; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
 const rid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 const newTopic = () => `t-${rid()}`;
 /** A session ends when the user leaves Talk, starts a new topic, or is idle this long (agent plan 3.1). */
 const IDLE_MS = 10 * 60 * 1000;
 
-export function Talk({ vault, settings, profile, people, goSettings, onSettings, focus }: Props) {
+export function Talk({ vault, settings, profile, people, onPeople, goSettings, onSettings, focus }: Props) {
   const [msgs, setMsgs] = useState<Message[] | null>(null);
   const [topic, setTopic] = useState(newTopic);
   const [text, setText] = useState('');
@@ -143,6 +143,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
         </div>
       </div>
       <CardTray vault={vault} creds={hasKey ? creds : null} />
+      {needsCheck(people.safe) && <StillYourPerson vault={vault} people={people} onPeople={onPeople} goSettings={goSettings} />}
       <div className="thread stack" aria-live="polite">
         <div className="bubble"><b className="muted small">Void</b><p>{hello}</p></div>
         {msgs.map((m, i) => {
@@ -151,7 +152,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
             {(!prev || prev.day !== m.day) && <div className="daymark small muted">{m.day === dayOf(new Date()) ? 'Today' : m.day}</div>}
             {prev && prev.topic !== m.topic && <div className="daymark small muted">New topic</div>}
             <div id={`m-${m.id}`} className={`bubble ${m.role === 'user' ? 'you' : ''} ${focus === m.id ? 'focused' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
-            {m.role === 'void' && m.flags?.heavy && <Offer people={people} goSettings={goSettings} />}
+            {m.role === 'void' && m.flags?.heavy && <Offer vault={vault} people={people} goSettings={goSettings} />}
           </div>;
         })}
         {busy && <div className="muted small" role="status">Void is thinking…</div>}
@@ -177,11 +178,22 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   );
 }
 
-/** After a heavy moment: the user's own people, drafted and ready. No helplines. */
-function Offer({ people, goSettings }: { people: People; goSettings: () => void }) {
+/** A calm check, never shown in a heavy moment: people change, so ask every few months. */
+function StillYourPerson({ vault, people, onPeople, goSettings }: { vault: Vault; people: People; onPeople: (p: People) => void; goSettings: () => void }) {
+  const p = people.safe!;
+  const yes = async () => { const next = { ...people, safe: { ...p, confirmedAt: new Date().toISOString() } }; await vault.put('people', 'main', next); onPeople(next); };
+  return <section className="tray stack" aria-label="Check your people"><div className="small">Is {p.name} still your person to reach out to?</div>
+    <div className="row"><button onClick={() => void yes()}>Yes, still</button><button onClick={goSettings}>Change who</button></div></section>;
+}
+
+/** After a heavy moment: the user's own people, drafted and ready. No helplines. Anyone named in a recent card is left out. */
+function Offer({ vault, people, goSettings }: { vault: Vault; people: People; goSettings: () => void }) {
+  const [shown, setShown] = useState<People | null>(null);
+  useEffect(() => { void offerable(vault, people).then(setShown); }, [vault, people]);
+  if (!shown) return null;
   const items: [string, Person][] = [];
-  if (people.safe) items.push([`Talk to ${people.safe.name}`, people.safe]);
-  if (people.therapist) items.push([`Message ${people.therapist.name}`, people.therapist]);
+  if (shown.safe) items.push([`Talk to ${shown.safe.name}`, shown.safe]);
+  if (shown.therapist) items.push([`Message ${shown.therapist.name}`, shown.therapist]);
   return <div className="row" style={{ margin: '8px 0 0' }}>
     {items.map(([label, p]) => {
       const url = whatsappUrl(p);
