@@ -8,6 +8,8 @@ if [ ! -t 0 ] && command -v jq >/dev/null 2>&1; then
 fi
 cd "$(dirname "$0")/.."
 ./scripts/privacy-check.sh || exit 2
+node scripts/check-features.mjs || exit 2
+./scripts/check-fix-commits.sh || exit 2
 if [ ! -d app/node_modules ]; then echo "check: app/node_modules missing, run 'cd app && npm ci' first. Skipping types and tests." >&2; exit 0; fi
 cd app
 npx tsc --noEmit 1>&2 || { echo "check: type errors" >&2; exit 2; }

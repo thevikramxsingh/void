@@ -13,7 +13,11 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: ../scripts/privacy-check.sh
+      - run: BASE=origin/${{ github.base_ref || 'main' }} node ../scripts/check-features.mjs
+      - run: BASE=origin/${{ github.base_ref || 'main' }} ../scripts/check-fix-commits.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 20

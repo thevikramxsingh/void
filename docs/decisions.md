@@ -32,3 +32,18 @@ Locked 2026-11-19. Vikram asked Claude to make every call. The guiding rule is *
 | B4 | "Images of the feelings" | Not in v1. Lean towards a user-picked colour and emoji per moment. |
 | B5 | Intelligence layer | Not in v1. Keep data timestamped and linked so it's ready. |
 | B6 | Money | Not decided. Users already pay their AI provider, if anything. |
+
+## Part C: how Void is built (2026-11-28, Claude's calls, agreed direction from Vikram)
+
+| # | Decision | Why |
+|---|---|---|
+| C1 | **Say yes once, agents build.** One fresh Claude session per feature, driven by `scripts/run-milestone.sh`, state kept in files. | Anthropic's long-running-harness pattern; keeps each session small and restartable. A bash loop, not a swarm. |
+| C2 | **Separate skeptical reviewer subagent after every feature.** | Models over-praise their own work; a separate evaluator is easier to tune (Anthropic). |
+| C3 | **No band-aid fixes, everywhere.** Root cause, symptom-or-cause, alternatives before any fix; "fix" commits carry `Root cause:`, `Not a band-aid because:`, `Alternatives:` (CI-enforced); reviewer rejects band-aids. | Vikram's standing rule. |
+| C4 | **Feature list is guarded by code** (`scripts/check-features.mjs`): each feature names its test, later milestones cannot pass before earlier ones, names and Done-when text cannot be edited. | The checklist is the contract; an agent must not be able to move the goalposts. |
+| C5 | **Human gates are only:** approving plans or scope, a real AI key once, heavy-moment wording, merging the first milestone pull request. Auto-merge after that, when CI and the reviewer pass. | Vikram: minimal prompting; agreed 2026-11-28. |
+| C6 | **PR review in CI uses `anthropics/claude-code-action@v1`, advisory only, skips without a secret.** | MIT, runs on our runner, solo-friendly. Managed Code Review and the org Claude Ship agents are Team/Enterprise only. |
+| C7 | **`/ship` is optional, local only.** | Real Claude Code CLI command (needs `gh`); not in cloud sessions; personal-plan availability unconfirmed. |
+| C8 | **M3 does not start until the loop is on `main`.** `run-milestone.sh` also refuses to start a milestone while an earlier one has unfinished features. | The build system comes before more app code. |
+| C9 | **F3 (demo mode) was marked passing with no test.** Added `demo.test.ts` (no storage, every screen has content) so the guard has something to check. Browser proof of "every main screen explorable" is still thin. | Found by the new guard. |
+
