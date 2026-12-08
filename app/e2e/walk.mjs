@@ -338,6 +338,33 @@ try {
   await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
   await page.getByText('2 glasses').waitFor();                      // habits survive lock and reload
 
+  // F20: a low feeling offers to send 8 minutes to the safe-space person; Do it writes the WhatsApp message; limits hold; no silent failure.
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await page.getByLabel('Safe-space person name').fill('Kabir');
+  await page.getByLabel('Safe-space person WhatsApp or phone number').fill('+91 98765 43210');
+  await page.getByRole('button', { name: 'Save', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Feeling 2 out of 5' }).click();
+  const reach = page.getByRole('region', { name: 'Reach out' });
+  await reach.getByText("You know you don't have to sit in this. Send 8 mins to Kabir.").waitFor();
+  const doit = reach.getByRole('link', { name: 'Do it' });
+  assert.match(await doit.getAttribute('href'), /^https:\/\/wa\.me\/919876543210\?text=Hey%2C%20got%208%20minutes/, 'WhatsApp opens with the message already written');
+  await doit.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));    // do not leave the app in the test
+  await doit.click();
+  await reach.getByText(/WhatsApp should open with the message written/).waitFor();
+  await page.getByRole('button', { name: 'Feeling 1 out of 5' }).click();
+  await page.getByRole('button', { name: 'Feeling 1 out of 5' }).and(page.locator('[aria-pressed=true]')).waitFor();   // the rating was saved
+  assert.equal(await page.getByRole('region', { name: 'Reach out' }).count(), 0, 'at most once a day: no second pop-up');
+  await page.getByRole('button', { name: "I'm low", exact: true }).click();                // but asking is always answered
+  await page.getByRole('region', { name: 'Reach out' }).getByRole('button', { name: 'Me strong' }).click();
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  const went = page.getByRole('region', { name: 'How did that go' });
+  await went.getByText('How did that go?').waitFor();                                       // logged with the coping steps
+  await went.getByRole('button', { name: 'Rate 4 out of 5' }).click();
+  await page.getByText(/4 out of 5/).first().waitFor();
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }

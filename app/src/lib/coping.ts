@@ -10,6 +10,8 @@ export const TYPE_LABELS: Record<StepType, string> = { friend: 'A friend', walk:
 export interface CopingStep {
   id: string; type: StepType; detail: string; createdAt: string;
   usedAt?: string; followUpAt?: string; feltAfter?: number; note?: string;
+  /** 'reach-out': sending 8 minutes to a person (F20). Asked as "How did that go?". */
+  kind?: 'reach-out';
 }
 export interface StepInput { type: StepType; detail: string }
 export interface Suggestion { step: CopingStep; text: string }
@@ -38,8 +40,8 @@ export async function addToldStep(vault: Vault, s: StepInput, now = new Date()):
 }
 
 /** The user is trying a step now. They will be asked how they feel after 30 minutes, or when they come back. */
-export async function tryStep(vault: Vault, s: StepInput, now = new Date()): Promise<CopingStep> {
-  const step: CopingStep = { id: rid(), ...clean(s), createdAt: now.toISOString(), usedAt: now.toISOString(), followUpAt: new Date(now.getTime() + FOLLOW_UP_MS).toISOString() };
+export async function tryStep(vault: Vault, s: StepInput, now = new Date(), kind?: CopingStep['kind']): Promise<CopingStep> {
+  const step: CopingStep = { id: rid(), ...clean(s), createdAt: now.toISOString(), usedAt: now.toISOString(), followUpAt: new Date(now.getTime() + FOLLOW_UP_MS).toISOString(), ...(kind ? { kind } : {}) };
   await vault.put('coping', step.id, step); changed(); return step;
 }
 

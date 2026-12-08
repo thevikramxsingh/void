@@ -216,7 +216,10 @@
       "milestone": "M7",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/nudge.test.ts",
+        "match": "shows at most once a day, and never again within 3 days of Me strong"
+      }
     },
     {
       "id": "F21",
