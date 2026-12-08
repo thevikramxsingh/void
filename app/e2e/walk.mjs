@@ -18,6 +18,7 @@ try {
   await page.keyboard.press('Enter');
   await page.getByText('Which part of that review is still with you?', { exact: true }).waitFor();
   assert.equal(await page.getByText('how did your body feel').count(), 0, 'only one question is shown');
+  await page.getByRole('region', { name: 'This helped last time' }).getByText('What usually helps you?').waitFor(); // overthinking noticed: a new user is asked what helps
 
   // Chat replies only: the card and thread jobs also use generateContent, and may run while the user is still in Talk.
   const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls - rec.chapterCalls - rec.momentCalls;
@@ -267,6 +268,36 @@ try {
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
   assert.equal(await page.getByLabel(/Notice when I'm overthinking/).isChecked(), false, 'the switch is remembered');
+
+  // F17: a new user is asked what helps; the suggestion then comes from that answer; after trying it Void asks how they feel;
+  // a "didn't help" rating takes it out of the suggestions. No AI call.
+  const chatNow = chatCalls();      // chat replies only: card, thread, brief, chapter and moment jobs are counted apart, so a background run cannot confuse this
+
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  await page.getByRole('button', { name: "I'm having a bad moment" }).click();
+  const help = page.getByRole('region', { name: 'This helped last time' });
+  await help.getByText('What usually helps you?').waitFor();
+  await help.getByLabel('What kind of thing').selectOption('walk');
+  await help.getByRole('button', { name: 'Save' }).click();
+  await help.getByText('You said a walk usually helps.').waitFor();
+  await help.getByRole('button', { name: "I'll try it" }).click();
+  await help.getByText("I'll ask how you feel in a little while").waitFor();
+  assert.equal(chatCalls(), chatNow, 'asking what helps and trying it make no chat call');
+  // Switching screens right after trying a step must not ask early: the question comes after 30 minutes, or on a return.
+  await page.getByRole('button', { name: 'Talk', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  assert.equal(await page.getByText('How do you feel now?').count(), 0, 'not asked straight away');
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  const how = page.getByRole('region', { name: 'How do you feel now' });
+  await how.getByText('How do you feel now?').waitFor();     // the user came back
+  await how.getByLabel('A note (optional)').fill('rained, felt worse');
+  await how.getByRole('button', { name: 'Rate 1 out of 5' }).click();
+  await page.getByText(/1 out of 5. "rained, felt worse"/).waitFor();
+  await page.getByRole('button', { name: "I'm having a bad moment" }).click();
+  await page.getByRole('region', { name: 'This helped last time' }).getByText('What usually helps you?').waitFor(); // the walk is not repeated blindly
+  assert.equal(chatCalls(), chatNow, 'rating a step and asking again make no chat call');
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

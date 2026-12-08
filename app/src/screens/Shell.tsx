@@ -7,6 +7,7 @@ import { Talk } from './Talk';
 import { Board } from './Board';
 import { BriefView } from './Brief';
 import { ChaptersView } from './Chapters';
+import { FeelBetterCoping } from './Coping';
 import { isReady } from '../lib/providers';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
@@ -69,6 +70,7 @@ function RealView({ view, real, people, goSettings, focus, openMessage }: { view
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
     return <Board vault={real.vault} creds={creds} onOpenMessage={openMessage} />;
   }
+  if (view === 'feel') return <><h1>Feel better</h1><FeelBetterCoping vault={real.vault} /></>;
   if (view === 'chapters') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
     return <ChaptersView vault={real.vault} creds={creds} onOpenMessage={openMessage} />;

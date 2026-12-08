@@ -183,7 +183,10 @@
       "milestone": "M6",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/coping.test.ts",
+        "match": "the ranking changes after a \"didn't help\" rating, and a step that did not help is not repeated blindly"
+      }
     },
     {
       "id": "F18",
