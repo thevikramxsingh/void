@@ -57,6 +57,18 @@ await page.route('**/generativelanguage.googleapis.com/**', (route) => {
     return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'The school recital', what: 'I froze at the school recital while everyone watched, and replayed it for days.',
       felt: 'Terrified of disappointing my parents.', wish: '', blame: '', color: '#6f8b94', emoji: '😶', sources: [{ id, quote: 'I froze at the school recital' }] }) }] } }] } });
   }
+  if (u.includes('generateContent') && route.request().postData().includes('The user is back after')) {
+    rec.boosterCalls = (rec.boosterCalls ?? 0) + 1;
+    const sys = JSON.parse(route.request().postData()).systemInstruction?.parts?.[0]?.text ?? '';
+    const id = sys.match(/- ([^:\s]+): Froze in the review/)?.[1];
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ opener: 'Last time you froze in that review and kept replaying it. Still?', card: id, quote: 'I froze again' }) }] } }] } });
+  }
+  if (u.includes('generateContent') && route.request().postData().includes('The user came back after time away')) {
+    rec.boosterCalls = (rec.boosterCalls ?? 0) + 1;
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ points: [
+      { text: 'The review is still the thing you keep going back to.', quote: 'I keep thinking about the review' },
+      { text: 'Freezing in front of your manager is what you describe most.', quote: 'I froze again' }] }) }] } }] } });
+  }
   if (u.includes('generateContent') && route.request().postData().includes("Void's thread finder")) {
     const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; rec.threadCalls.push(said);
     const other = said.match(/Other cards:\n\[([^\]]+)\] \([^)]*\) Froze in the review/)?.[1];

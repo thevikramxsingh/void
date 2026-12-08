@@ -72,17 +72,28 @@ const feltWord = (r: number) => (r >= 4 ? 'lighter' : r === 3 ? 'a little better
 const hourWord = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
 const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
-/** One thing from the user's own steps. Ranked by how they felt after (the average of their ratings); a step whose latest
- *  rating was "didn't help" is left out; a step they only said helps counts as a mild 3.5 until they try it. */
-export async function suggestStep(vault: Vault, now = new Date()): Promise<Suggestion | null> {
+/** The user's own steps, grouped and ranked by how they felt after (the average of their ratings). A step whose latest rating
+ *  was "didn't help" is left out; a step they only said helps counts as a mild 3.5 until they try it. */
+async function rankedSteps(vault: Vault) {
   const groups = new Map<string, CopingStep[]>();
   for (const s of await listSteps(vault)) (groups.get(keyOf(s)) ?? groups.set(keyOf(s), []).get(keyOf(s))!).push(s);
-  const ranked = [...groups.values()].map((steps) => {
+  return [...groups.values()].map((steps) => {
     const rated = steps.filter((s) => s.feltAfter !== undefined);
     const last = rated.at(-1);
     return { steps, rated, last, score: rated.length ? rated.reduce((a, s) => a + s.feltAfter!, 0) / rated.length : 3.5 };
   }).filter((g) => !g.last || g.last.feltAfter! > DIDNT_HELP)
     .sort((a, b) => b.score - a.score || a.steps.at(-1)!.createdAt.localeCompare(b.steps.at(-1)!.createdAt));
+}
+
+/** Things that worked for the user before, in words: only steps they tried and rated well (an average of 4 or more). Code, no AI. */
+export async function helpedBefore(vault: Vault, n = 2): Promise<string[]> {
+  return (await rankedSteps(vault)).filter((g) => g.rated.length && g.score >= 4).slice(0, n)
+    .map((g) => `${label(g.rated[g.rated.length - 1])} (you felt lighter after)`);
+}
+
+/** One thing from the user's own steps, in a fixed wording. */
+export async function suggestStep(vault: Vault, now = new Date()): Promise<Suggestion | null> {
+  const ranked = await rankedSteps(vault);
   const top = ranked[0];
   if (!top) return null;
   // Show the wording of the step as the user logged it (the best-rated try, else the latest).

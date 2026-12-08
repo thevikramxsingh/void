@@ -18,6 +18,7 @@ export function SettingsView({ vault, settings, people, onPeople, onSettings, on
       <KeySection settings={settings} save={save} />
       <UsageSection vault={vault} />
       <DetectionSection settings={settings} save={save} />
+      <CheckInSection settings={settings} save={save} />
       <PeopleSection vault={vault} people={people} onPeople={onPeople} />
       <LockSection settings={settings} save={save} />
       <BackupSection vault={vault} settings={settings} save={save} />
@@ -138,5 +139,15 @@ function DetectionSection({ settings, save }: { settings: Settings; save: (s: Se
     <label className="check"><input type="checkbox" checked={on} onChange={() => void save({ ...settings, detection: !on })} />
       <span>Notice when I'm overthinking or feeling low, so Void can offer something gentle</span></label>
     <p className="small muted">Void never tells you it noticed, and never puts a label on you. Turn this off and Void stops looking for it.</p>
+  </section>;
+}
+
+function CheckInSection({ settings, save }: { settings: Settings; save: (s: Settings) => Promise<void> }) {
+  const days = settings.boosterDays ?? 14;
+  return <section><h2>Check-ins</h2>
+    <label className="row small"><span>When you come back after</span>
+      <input type="number" aria-label="Days away before a check-in" min={7} max={60} value={days} style={{ width: '5em' }}
+        onChange={(e) => void save({ ...settings, boosterDays: Math.min(60, Math.max(7, Math.round(Number(e.target.value)) || 14)) })} />
+      <span>days away, Void opens with a short check-in about what you were dealing with.</span></label>
   </section>;
 }

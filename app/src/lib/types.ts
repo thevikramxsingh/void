@@ -9,6 +9,7 @@ export interface Settings {
   lastBackupAt?: string;
   backupReminder: boolean;
   justListen?: boolean;     // Talk: Void only acknowledges, no questions
+  boosterDays?: number;     // a check-in starts after this many days away (F21), 7 to 60, 14 if unset
   detection?: boolean;      // notice overthinking and low mood to offer gentle help (F16). On unless false.
 }
 export const DEFAULT_LOCK_MINUTES = 10;
