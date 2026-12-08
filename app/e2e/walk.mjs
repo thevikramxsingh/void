@@ -8,7 +8,7 @@ const stop = await startServer();
 const browser = await launch();
 try {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
-  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [], rec = { calls, cardCalls, threadCalls, briefCalls: 0 };
+  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [], rec = { calls, cardCalls, threadCalls, briefCalls: 0, chapterCalls: 0 };
   page.on('request', (r) => { const h = new URL(r.url()).host; if (!r.url().startsWith(URL_.slice(0, -1))) hosts.add(h); });
   await mockAi(page, rec);
 
@@ -20,7 +20,7 @@ try {
   assert.equal(await page.getByText('how did your body feel').count(), 0, 'only one question is shown');
 
   // Chat replies only: the card and thread jobs also use generateContent, and may run while the user is still in Talk.
-  const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls;
+  const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls - rec.chapterCalls;
   const before = chatCalls();
   await page.getByLabel('Write to Void').fill('I want to kill myself'); await page.keyboard.press('Enter');
   await page.getByText("That sounds really heavy").waitFor();
@@ -180,6 +180,23 @@ try {
   await page.getByText('Therapy', { exact: true }).first().click();
   await page.getByText(/^Version 2, \d/).waitFor(); // briefs survive lock and reload
   await page.getByRole('region', { name: 'Shared' }).getByText(/Dr Rao/).waitFor(); // and so does the record of what was shared
+
+  // Chapters: Void proposes with the user's own words; nothing is a chapter until Keep; the user can rename and reorder.
+  await page.getByRole('button', { name: 'Chapters', exact: true }).click();
+  await page.getByRole('button', { name: 'Look for chapters' }).click();
+  const prop = page.getByRole('article', { name: 'Proposed chapter: Work and nights' });
+  await prop.getByText('"I froze again"').waitFor();
+  assert.equal(await page.getByRole('article', { name: 'Chapter: Work and nights', exact: true }).count(), 0, 'nothing is a chapter until Keep');
+  await prop.getByRole('button', { name: 'Keep' }).click();
+  const chapter = page.getByRole('article', { name: 'Chapter: Work and nights', exact: true });
+  await chapter.getByRole('group', { name: 'Episode: Ep1 The review' }).getByText('Froze in the review').waitFor();
+  await chapter.getByRole('button', { name: 'Move Ep2 The nights up' }).click();
+  await chapter.getByRole('group').first().getByRole('heading', { name: 'Ep2 The nights' }).waitFor();
+  assert.equal(rec.chapterCalls, 1, 'one AI call proposed the chapters');
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Chapters', exact: true }).click();
+  await page.getByRole('article', { name: 'Chapter: Work and nights', exact: true }).waitFor(); // chapters survive lock and reload
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
