@@ -9,6 +9,7 @@ export interface Settings {
   lastBackupAt?: string;
   backupReminder: boolean;
   justListen?: boolean;     // Talk: Void only acknowledges, no questions
+  detection?: boolean;      // notice overthinking and low mood to offer gentle help (F16). On unless false.
 }
 export const DEFAULT_LOCK_MINUTES = 10;
 

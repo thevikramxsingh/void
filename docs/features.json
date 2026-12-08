@@ -172,7 +172,10 @@
       "milestone": "M6",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/chat.test.ts",
+        "match": "with detection off the job is not asked for these flags, and any it returns anyway are ignored"
+      }
     },
     {
       "id": "F17",

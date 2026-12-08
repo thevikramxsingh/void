@@ -82,7 +82,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
       const history = msgs.filter((m) => m.topic === topic);
       // Search first, so the new message can't find itself.
       const memory = await searchMemory(vault, creds, t, { exclude: new Set(history.map((m) => m.id)), now }).catch(() => []);
-      const r = await respond(creds, history, t, { justListen, memory, today: dayOf(now), therapy: profile.therapy });
+      const r = await respond(creds, history, t, { justListen, detect: settings.detection !== false, memory, today: dayOf(now), therapy: profile.therapy });
       mine.flags = r.flags;
       await save(mine); setText('');
       await save({ id: rid(), day: dayOf(new Date()), topic, createdAt: new Date().toISOString(), role: 'void', text: r.text, source: 'typed', flags: r.heavy ? { ...NO_FLAGS, heavy: true } : undefined });

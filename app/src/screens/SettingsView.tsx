@@ -17,6 +17,7 @@ export function SettingsView({ vault, settings, people, onPeople, onSettings, on
       <h1>Settings</h1>
       <KeySection settings={settings} save={save} />
       <UsageSection vault={vault} />
+      <DetectionSection settings={settings} save={save} />
       <PeopleSection vault={vault} people={people} onPeople={onPeople} />
       <LockSection settings={settings} save={save} />
       <BackupSection vault={vault} settings={settings} save={save} />
@@ -129,4 +130,13 @@ function PersonForm({ title, person, fallback, onSave, onClear }: { title: strin
     <div className="row"><button className="primary" disabled={!name.trim()} onClick={() => { onSave({ name: name.trim(), contact: contact.trim(), message: message.trim() || fallback }); setSaved(true); }}>Save</button>
       {person && <button className="link" onClick={() => { onClear(); setName(''); setContact(''); setMessage(fallback); }}>Remove</button>}
       <span className="small ok" aria-live="polite">{saved ? 'Saved' : ''}</span></div></div>;
+}
+
+function DetectionSection({ settings, save }: { settings: Settings; save: (s: Settings) => Promise<void> }) {
+  const on = settings.detection !== false;
+  return <section><h2>Gentle help</h2>
+    <label className="check"><input type="checkbox" checked={on} onChange={() => void save({ ...settings, detection: !on })} />
+      <span>Notice when I'm overthinking or feeling low, so Void can offer something gentle</span></label>
+    <p className="small muted">Void never tells you it noticed, and never puts a label on you. Turn this off and Void stops looking for it.</p>
+  </section>;
 }

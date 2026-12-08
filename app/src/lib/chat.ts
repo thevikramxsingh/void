@@ -6,7 +6,7 @@ import type { Flags, Message, TherapyStatus } from './types';
 import { NO_FLAGS } from './types';
 
 export interface Reply { text: string; flags: Flags; heavy: boolean; usedAi: boolean }
-export interface ReplyOpts { justListen: boolean; memory: Hit[]; today: string; therapy: TherapyStatus }
+export interface ReplyOpts { justListen: boolean; detect: boolean; memory: Hit[]; today: string; therapy: TherapyStatus }
 
 export function buildSystem(o: ReplyOpts): string {
   const mem = o.memory.length
@@ -20,9 +20,9 @@ Rules:
 4. Use the user's own words for labels. Do not give them labels of your own.
 5. Reply in the language the user wrote in, including Hinglish (Roman script mixed with English).
 6. If the words suggest the user may be thinking of hurting themselves, set heavy to true. Do not ask probing questions about it.
-7. Set overthinking true for looping, "what if" spirals or catastrophising. Set low_mood true for clearly low mood. Set moment true if they describe a past event that seems formative. These flags are quiet notes and never shown as labels.
+7. ${o.detect ? 'Set overthinking true for looping, "what if" spirals or catastrophising. Set low_mood true for clearly low mood. ' : ''}Set moment true if they describe a past event that seems formative. These flags are quiet notes: never mention them or give the user a label in your reply.
 ${mem}
-Answer with only this JSON object: {"reply": string, "flags": {"overthinking": boolean, "low_mood": boolean, "heavy": boolean, "moment": boolean}}`;
+Answer with only this JSON object: {"reply": string, "flags": {${o.detect ? '"overthinking": boolean, "low_mood": boolean, ' : ''}"heavy": boolean, "moment": boolean}}`;
 }
 
 /** Exactly one question and nothing after it. */
@@ -36,11 +36,11 @@ export function noQuestions(t: string): string {
   return kept || "I'm listening.";
 }
 
-function validate(x: unknown): { reply: string; flags: Flags } | null {
+function validate(x: unknown, detect: boolean): { reply: string; flags: Flags } | null {
   const o = x as any;
   if (!o || typeof o.reply !== 'string' || !o.reply.trim() || hasDiagnosis(o.reply)) return null;
   const f = o.flags ?? {};
-  return { reply: o.reply.trim(), flags: { overthinking: f.overthinking === true, lowMood: f.low_mood === true, heavy: f.heavy === true, moment: f.moment === true } };
+  return { reply: o.reply.trim(), flags: { overthinking: detect && f.overthinking === true, lowMood: detect && f.low_mood === true, heavy: f.heavy === true, moment: f.moment === true } };
 }
 
 /** `history` is the current topic's earlier messages, oldest first. */
@@ -52,7 +52,7 @@ export async function respond(creds: Creds, history: Message[], userText: string
   while (turns.length && turns[0].role !== 'user') turns.shift();
   turns.push({ role: 'user', text: userText });
 
-  const out = await runJson(creds, buildSystem(o), turns, validate);
+  const out = await runJson(creds, buildSystem(o), turns, (x) => validate(x, o.detect));
   // 2. The AI's own flag is the second check. If it fires, the drilling reply is thrown away.
   if (out.flags.heavy) return { text: HEAVY_LINE, flags: out.flags, heavy: true, usedAi: true };
   return { text: o.justListen ? noQuestions(out.reply) : oneQuestion(out.reply), flags: out.flags, heavy: false, usedAi: true };
