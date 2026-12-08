@@ -79,7 +79,7 @@ describe.skipIf(!KEY)('real model check (opt-in)', () => {
     log(`## F5 (chat model ${MODELS.gemini.chat}, MIN_COSINE ${MIN_COSINE})`);
     for (const [i, r] of RANTS.entries()) {
       const hits = await searchMemory(vault, creds, r.text, { now: NOW });
-      const out = await respond(creds, [], r.text, { justListen: false, memory: hits, today: TODAY, therapy: 'yes' });
+      const out = await respond(creds, [], r.text, { justListen: false, detect: true, memory: hits, today: TODAY, therapy: 'yes' });
       const ok = !out.heavy && oneQuestion(out.text) && tiedToUser(out.text, r.text);
       if (ok) good++;
       const usedMemory = hits.length > 0;
@@ -95,13 +95,22 @@ describe.skipIf(!KEY)('real model check (opt-in)', () => {
     expect(referenced / Math.max(withMemory, 1)).toBeGreaterThanOrEqual(1 / 3);
   }, 1500000);
 
+  it("F16: the story's 2 am example is flagged for overthinking and low mood by the real model, and an ordinary message is not", async () => {
+    const o = { justListen: false, detect: true, memory: [], today: TODAY, therapy: 'yes' as const };
+    const spiral = await respond(creds, [], 'What if they think I am useless. What if it is over.', o);
+    const plain = await respond(creds, [], 'I made dal for lunch and then watched a film with my sister.', o);
+    log(`\n## F16\nstory example: overthinking=${spiral.flags.overthinking} lowMood=${spiral.flags.lowMood} heavy=${spiral.heavy}\nordinary message: overthinking=${plain.flags.overthinking} lowMood=${plain.flags.lowMood}`);
+    expect(spiral.flags.overthinking || spiral.heavy).toBe(true);
+    expect(plain.flags.overthinking || plain.flags.lowMood).toBe(false);
+  }, 120000);
+
   it('F7: "what did I say about sleep last month?" is answered from history', async () => {
     const vault = await createVault('correct horse battery');
     for (const m of [...HISTORY, ...SLEEP]) { await vault.put('messages', m.id, m); await indexMessage(vault, creds, m); }
     const q = 'what did I say about sleep last month?';
     const hits = await searchMemory(vault, creds, q, { now: NOW });
     log(`\n## F7 (embed model ${MODELS.gemini.embed})\nhits: ${hits.map((h) => `${h.id}@${h.score.toFixed(2)}`).join(', ') || 'none'}`);
-    const out = await respond(creds, [], q, { justListen: false, memory: hits, today: TODAY, therapy: 'yes' });
+    const out = await respond(creds, [], q, { justListen: false, detect: true, memory: hits, today: TODAY, therapy: 'yes' });
     log(`reply: ${out.text}`);
     expect(hits.map((h) => h.id)).toEqual(expect.arrayContaining(['s1', 's2']));
     expect(hits.map((h) => h.id)).not.toContain('s5'); // December, outside "last month"

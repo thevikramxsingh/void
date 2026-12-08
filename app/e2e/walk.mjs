@@ -250,6 +250,24 @@ try {
   await page.getByRole('article', { name: 'Page: The school recital' }).getByText('It felt like this: Terrified of disappointing my parents.').waitFor();
   assert.equal(calls.length, aiBefore, 'the story views make no AI call');
 
+  // F16: the Settings switch stops the chat job from being asked for overthinking and low-mood flags.
+  const sent = [];
+  page.on('request', (r) => { if (r.url().includes('generateContent') && (r.postData() ?? '').includes('sits beside therapy')) sent.push(r.postData()); });
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  const box = page.getByLabel(/Notice when I'm overthinking/);
+  assert.equal(await box.isChecked(), true, 'detection is on by default');
+  await box.click();                       // saved asynchronously, so wait for the box to follow
+  await page.waitForFunction(() => !document.querySelector('input[type=checkbox]:checked + span')?.textContent?.startsWith("Notice when"));
+  await page.getByRole('button', { name: 'Talk', exact: true }).first().click();
+  await page.getByLabel('Write to Void').fill('Lunch with my sister was fine today.'); await page.keyboard.press('Enter');
+  await page.getByText('Lunch with my sister was fine today.').first().waitFor();
+  await page.waitForTimeout(500);
+  assert.ok(sent.length >= 1 && !sent.at(-1).includes('low_mood'), 'with detection off the chat job is not asked for these flags');
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  assert.equal(await page.getByLabel(/Notice when I'm overthinking/).isChecked(), false, 'the switch is remembered');
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }
