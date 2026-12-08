@@ -28,7 +28,7 @@ export function parseWindow(query: string, now = new Date()): { from: string; to
 }
 
 const STOP = new Set('the and for you your what did was were that this with about have has not but are from they them then than there their when how why who which would could should said say told tell last month week today yesterday i me my mine we our it its is be been am an of in on at to a'.split(' '));
-const tokens = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !STOP.has(w));
+export const tokens = (s: string) => (s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !STOP.has(w));
 
 export function keywordScore(query: string, text: string): number {
   const q = [...new Set(tokens(query))];

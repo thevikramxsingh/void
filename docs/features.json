@@ -150,7 +150,10 @@
       "milestone": "M5",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/moments.test.ts",
+        "match": "the story example: the school recital moment links to the fear of disappointing the manager, and the user can remove or add links"
+      }
     },
     {
       "id": "F15",

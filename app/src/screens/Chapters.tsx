@@ -9,9 +9,13 @@ import {
   listChapters, listEpisodes, mergeChapters, moveChapter, moveEpisode, proposeChapters, renameChapter, renameEpisode, setEpisodeCards,
   type Chapter, type ChapterProposal, type Episode,
 } from '../lib/chapters';
+import type { Message } from '../lib/types';
+import type { Moment } from '../lib/moments';
 import { Tray } from './Tray';
+import { MomentList, useMoments } from './Moments';
 
-export function ChaptersView({ vault, creds }: { vault: Vault; creds: Creds | null }) {
+export function ChaptersView({ vault, creds, onOpenMessage }: { vault: Vault; creds: Creds | null; onOpenMessage: (id: string) => void }) {
+  const { moments, messages } = useMoments(vault);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [proposals, setProposals] = useState<ChapterProposal[]>([]);
@@ -58,7 +62,7 @@ export function ChaptersView({ vault, creds }: { vault: Vault; creds: Creds | nu
         {proposals.map((p) => <Proposal key={p.id} vault={vault} p={p} cardTitle={cardTitle} />)}
       </Tray>
       {chapters.map((c, i) => <ChapterBox key={c.id} vault={vault} c={c} first={i === 0} last={i === chapters.length - 1} others={chapters.filter((x) => x.id !== c.id)}
-        episodes={episodes.filter((e) => e.chapterId === c.id)} cards={cards} />)}
+        episodes={episodes.filter((e) => e.chapterId === c.id)} cards={cards} moments={moments} messages={messages} onOpenMessage={onOpenMessage} />)}
       {chapters.length > 0 && unplaced.length > 0 && <p className="small muted">Not in any episode yet: {unplaced.map((c) => c.title).join(', ')}.</p>}
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (adding.trim()) { void createChapter(vault, adding); setAdding(''); } }}>
         <input type="text" aria-label="New chapter name" placeholder="Add a chapter of your own" value={adding} onChange={(e) => setAdding(e.target.value)} />
@@ -88,7 +92,7 @@ function Proposal({ vault, p, cardTitle }: { vault: Vault; p: ChapterProposal; c
   );
 }
 
-function ChapterBox({ vault, c, first, last, others, episodes, cards }: { vault: Vault; c: Chapter; first: boolean; last: boolean; others: Chapter[]; episodes: Episode[]; cards: Card[] }) {
+function ChapterBox({ vault, c, first, last, others, episodes, cards, moments, messages, onOpenMessage }: { vault: Vault; c: Chapter; first: boolean; last: boolean; others: Chapter[]; episodes: Episode[]; cards: Card[]; moments: Moment[]; messages: Message[]; onOpenMessage: (id: string) => void }) {
   const [name, setName] = useState<string | null>(null);
   const [merging, setMerging] = useState(false);
   const [newEp, setNewEp] = useState('');
@@ -109,7 +113,7 @@ function ChapterBox({ vault, c, first, last, others, episodes, cards }: { vault:
       {c.quote && <p className="small muted">{c.selfClaimed ? 'You said' : 'From what you said'}: "{c.quote}"</p>}
       {merging && <select aria-label="Chapter to merge into" defaultValue="" onChange={(e) => e.target.value && void mergeChapters(vault, c.id, e.target.value)}>
         <option value="">Choose a chapter</option>{others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>}
-      {episodes.map((e, i) => <EpisodeBox key={e.id} vault={vault} e={e} first={i === 0} last={i === episodes.length - 1} cards={cards} />)}
+      {episodes.map((e, i) => <EpisodeBox key={e.id} vault={vault} e={e} first={i === 0} last={i === episodes.length - 1} cards={cards} moments={moments.filter((m) => m.episodeId === e.id)} messages={messages} onOpenMessage={onOpenMessage} />)}
       <form className="row" onSubmit={(ev) => { ev.preventDefault(); if (newEp.trim()) { void createEpisode(vault, c.id, newEp); setNewEp(''); } }}>
         <input type="text" aria-label={`New episode in ${c.name}`} placeholder="Add an episode" value={newEp} onChange={(ev) => setNewEp(ev.target.value)} />
         <button type="submit" disabled={!newEp.trim()}>Add episode</button>
@@ -118,8 +122,9 @@ function ChapterBox({ vault, c, first, last, others, episodes, cards }: { vault:
   );
 }
 
-function EpisodeBox({ vault, e, first, last, cards }: { vault: Vault; e: Episode; first: boolean; last: boolean; cards: Card[] }) {
+function EpisodeBox({ vault, e, first, last, cards, moments, messages, onOpenMessage }: { vault: Vault; e: Episode; first: boolean; last: boolean; cards: Card[]; moments: Moment[]; messages: Message[]; onOpenMessage: (id: string) => void }) {
   const [name, setName] = useState<string | null>(null);
+  const [sure, setSure] = useState(false);
   const mine = e.cardIds.map((id) => cards.find((c) => c.id === id)).filter((c): c is Card => !!c);
   return (
     <div className="stack episode" role="group" aria-label={`Episode: ${e.name}`}>
@@ -131,12 +136,14 @@ function EpisodeBox({ vault, e, first, last, cards }: { vault: Vault; e: Episode
           <button aria-label={`Move ${e.name} up`} disabled={first} onClick={() => void moveEpisode(vault, e.id, -1)}>↑</button>
           <button aria-label={`Move ${e.name} down`} disabled={last} onClick={() => void moveEpisode(vault, e.id, 1)}>↓</button>
           {name === null && <button onClick={() => setName(e.name)}>Rename</button>}
-          <button onClick={() => void deleteEpisode(vault, e.id)}>Delete</button>
+          {sure ? <><span>Delete its {moments.length} moments too?</span><button onClick={() => void deleteEpisode(vault, e.id)}>Yes, delete</button><button onClick={() => setSure(false)}>No</button></>
+            : <button onClick={() => (moments.length ? setSure(true) : void deleteEpisode(vault, e.id))}>Delete</button>}
         </span>
       </div>
       <ul className="small">{mine.map((c) => <li key={c.id}>{c.title} <button className="link small" onClick={() => void setEpisodeCards(vault, e.id, e.cardIds.filter((x) => x !== c.id))}>Take out</button></li>)}</ul>
       {cards.some((c) => !e.cardIds.includes(c.id)) && <select aria-label={`Add a card to ${e.name}`} value="" onChange={(ev) => ev.target.value && void setEpisodeCards(vault, e.id, [...e.cardIds, ev.target.value])}>
         <option value="">Add a card…</option>{cards.filter((c) => !e.cardIds.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</select>}
+      <MomentList vault={vault} episodeId={e.id} moments={moments} cards={cards} messages={messages} onOpenMessage={onOpenMessage} />
     </div>
   );
 }

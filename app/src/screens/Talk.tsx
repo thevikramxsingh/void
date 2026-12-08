@@ -12,6 +12,7 @@ import { canTranscribe, checkAudio, confirmVoice, transcribe, type Draft } from 
 import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
 import { cardRunDue, extractCards, pendingMessages } from '../lib/cards';
 import { CardTray, StorySoFar } from './Cards';
+import { MomentNudge } from './MomentNudge';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
@@ -32,6 +33,8 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   const [voiceBusy, setVoiceBusy] = useState<'' | 'transcribing' | 'saving'>('');
   const [dragging, setDragging] = useState(false);
 
+  // The newest message that sounds like a formative moment (never a heavy one) gets the offer to save it.
+  const lastMoment = [...(msgs ?? [])].reverse().find((m) => m.role === 'user' && m.flags?.moment && !m.flags?.heavy)?.id;
   const justListen = !!settings.justListen;
   const creds = { provider: settings.provider, apiKey: settings.apiKey };
   const hasKey = isReady(settings.provider, settings.apiKey);
@@ -154,6 +157,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
             {(!prev || prev.day !== m.day) && <div className="daymark small muted">{m.day === dayOf(new Date()) ? 'Today' : m.day}</div>}
             {prev && prev.topic !== m.topic && <div className="daymark small muted">New topic</div>}
             <div id={`m-${m.id}`} className={`bubble ${m.role === 'user' ? 'you' : ''} ${focus === m.id ? 'focused' : ''}`}><b className="muted small">{m.role === 'user' ? 'You' : 'Void'}</b><p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p></div>
+            {m.id === lastMoment && <MomentNudge vault={vault} creds={hasKey ? creds : null} messageId={m.id} />}
             {m.role === 'void' && m.flags?.heavy && <Offer people={people} goSettings={goSettings} />}
           </div>;
         })}
