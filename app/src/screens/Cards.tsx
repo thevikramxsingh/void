@@ -6,6 +6,7 @@ import { dismissThreadProposal, keepThreadProposal, listThreadProposals, listThr
 import { activityEvents, forgetActivity, listActivity, type Activity } from '../lib/activity';
 import { undoActivity } from '../lib/undo';
 import { Tray } from './Tray';
+import { useWins, WinProposalItem } from './Wins';
 
 /** Cards, threads and their proposals, kept fresh when a background run, a Keep or a Dismiss changes them. */
 export function useBoardData(vault: Vault) {
@@ -61,13 +62,15 @@ export function Recent({ vault }: { vault: Vault }) {
 /** Everything that still waits for the user's yes: joining cards. Cards and threads themselves are automatic. */
 export function CardTray({ vault, creds }: { vault: Vault; creds: Creds | null }) {
   const { proposals, cards, threadProposals, failed, linkFailed } = useBoardData(vault);
+  const { proposals: winProposals } = useWins(vault);
   const notes = [failed && "Void couldn't look for cards this time. It will try again after your next talk.",
     linkFailed && "Void couldn't look for links between cards this time. It will try again when you open the Board."].filter(Boolean).join(' ');
   return (
     <><Recent vault={vault} />
-    <Tray count={proposals.length + threadProposals.length} note={notes || undefined}>
+    <Tray count={proposals.length + threadProposals.length + winProposals.length} note={notes || undefined}>
       {proposals.map((p) => <ProposalItem key={p.id} vault={vault} p={p} cards={cards} creds={creds} />)}
       {threadProposals.map((p) => <ThreadProposalItem key={p.id} vault={vault} p={p} cards={cards} />)}
+      {winProposals.map((p) => <WinProposalItem key={p.id} vault={vault} p={p} />)}
     </Tray></>
   );
 }

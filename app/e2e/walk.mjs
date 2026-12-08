@@ -232,10 +232,12 @@ try {
   await page.getByRole('article', { name: 'Chapter: Empty chapter', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Board', exact: true }).first().click();
   await page.getByRole('button', { name: 'Board', exact: true }).last().click();
-  await page.getByLabel('Filter by chapter').selectOption({ label: 'Work and nights' });
-  assert.equal(await page.locator('article.note.dim').count(), 0, 'both cards are in this chapter');
+  // The faded count is read after the screen has updated (a count taken right after the click can see the old screen).
+  const faded = (n) => page.waitForFunction((k) => document.querySelectorAll('article.note.dim').length === k, n, { timeout: 5000 });
   await page.getByLabel('Filter by chapter').selectOption({ label: 'Empty chapter' });
-  assert.equal(await page.locator('article.note.dim').count(), 2, 'no card is in the empty chapter, so both fade');
+  await faded(2);                                                                  // no card is in the empty chapter, so both fade
+  await page.getByLabel('Filter by chapter').selectOption({ label: 'Work and nights' });
+  await faded(0);                                                                  // both cards are in this chapter
   await page.getByRole('button', { name: 'Chapters', exact: true }).click();
 
   // The two story views: the flowchart (zoom, click to open) and a calm reading view of one episode. No AI.
@@ -298,6 +300,23 @@ try {
   await page.getByRole('button', { name: "I'm having a bad moment" }).click();
   await page.getByRole('region', { name: 'This helped last time' }).getByText('What usually helps you?').waitFor(); // the walk is not repeated blindly
   assert.equal(chatCalls(), chatNow, 'rating a step and asking again make no chat call');
+
+  // F18: add a win by hand; a win spotted in chat waits for the user's Keep; when overwhelmed, one past win shows on a calm card.
+  await page.getByLabel('Add a win').fill('Called Mom'); await page.getByRole('button', { name: 'Add win' }).click();
+  await page.getByText(/: Called Mom/).waitFor();
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await page.getByLabel(/Notice when I'm overthinking/).click();                 // detection back on
+  await page.waitForFunction(() => document.querySelector('input[type=checkbox]:checked + span')?.textContent?.startsWith('Notice when'));
+  await page.getByRole('button', { name: 'Talk', exact: true }).first().click();
+  await page.getByLabel('Write to Void').fill('I gave the presentation even though I was scared, and now I keep thinking what if it all goes wrong.');
+  await page.keyboard.press('Enter');
+  await page.getByRole('region', { name: 'A win to remember' }).getByText(/^Remember \d+ \w+: Called Mom\.$/).waitFor();
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();   // leaving Talk ends the session: the card run spots the win
+  const winProp = page.getByRole('article', { name: 'Proposed win: Gave the presentation even though I was scared' });
+  await winProp.getByText('"gave the presentation even though I was scared"').waitFor();
+  assert.equal(await page.getByText(/: Gave the presentation/).count(), 0, 'not a win until Keep');
+  await winProp.getByRole('button', { name: 'Keep' }).click();
+  await page.getByText(/\d+\/\d+\/\d+: Gave the presentation even though I was scared/).waitFor();
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

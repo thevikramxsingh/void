@@ -29,7 +29,9 @@ await page.route('**/generativelanguage.googleapis.com/**', (route) => {
       sources: [{ id, quote: 'I froze again' }], tags: { people: ['manager'], feelings: ['froze'], places: ['work'] } }]
       : sleepId ? [{ kind: 'new', title: "Can't sleep", summary: 'Lying awake at 3 am most nights.', points: ['replaying what my manager said'],
         sources: [{ id: sleepId, quote: 'I keep lying awake at 3 am replaying what my manager said' }], tags: { people: ['manager'], feelings: ['restless'], places: ['home'] } }] : [];
-    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ cards }) }] } }] } });
+    const presId = said.match(/\[([^\]]+)\] You: I gave the presentation/)?.[1];
+    const wins = presId ? [{ text: 'Gave the presentation even though I was scared', source: presId, quote: 'gave the presentation even though I was scared' }] : [];
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ cards, wins }) }] } }] } });
   }
   if (u.includes('generateContent') && route.request().postData().includes("Void's brief writer")) {
     rec.briefCalls = (rec.briefCalls ?? 0) + 1;
