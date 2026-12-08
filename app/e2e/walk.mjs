@@ -401,7 +401,10 @@ try {
   await page.getByLabel('Let Void ping me').click();
   await page.getByLabel('Days between pings').waitFor();
   await reopen(at(0, 12));                                  // a time is picked, at least 3 days away
-  await page.waitForFunction(() => new Promise((res) => { const r = indexedDB.open('void'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').get('pingState:main'); q.onsuccess = () => { r.result.close(); res(!!q.result); }; }; }));
+  // wait until the picked time is really stored (a reload before that would lose it)
+  const stored = () => page.evaluate(() => new Promise((res) => { const r = indexedDB.open('void'); r.onerror = () => res(false); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').get('pingState:main'); q.onsuccess = () => { r.result.close(); res(!!q.result); }; q.onerror = () => res(false); }; }));
+  for (let n = 0; n < 300 && !(await stored()); n++) await page.waitForTimeout(100);
+  assert.equal(await stored(), true, 'the ping time was stored');
   await reopen(at(10, 3));
   assert.equal(await page.evaluate(() => window.__pings.length), 0, 'nothing at 3 am');
   await reopen(at(10, 12));
@@ -444,6 +447,7 @@ try {
   await addSession('First session', 'January 2024');
   await addSession('Skipped', '2024-03-14', { 'Why did you skip?': 'work deadline and I was too tired', 'What helped after?': 'a walk with Tanvi' });
   await addSession('Started a break', 'around April 2024', { 'Why did it pause?': 'busy months at work' });
+  await sess.getByRole('list', { name: 'Timeline' }).locator('h3').nth(3).waitFor();      // all four are listed (the list reloads after each save)
   const kinds = await sess.getByRole('list', { name: 'Timeline' }).locator('h3').allTextContents();
   assert.deepEqual(kinds, ['First session', 'Skipped', 'Started a break', 'Rejoined'], 'entries sit in date order however they were added');
   await sess.getByText('about 9 months later').waitFor();
