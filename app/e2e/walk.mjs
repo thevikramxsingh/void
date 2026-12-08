@@ -353,7 +353,7 @@ try {
   await doit.click();
   await reach.getByText(/WhatsApp should open with the message written/).waitFor();
   await page.getByRole('button', { name: 'Feeling 1 out of 5' }).click();
-  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Feeling 1 out of 5' }).and(page.locator('[aria-pressed=true]')).waitFor();   // the rating was saved
   assert.equal(await page.getByRole('region', { name: 'Reach out' }).count(), 0, 'at most once a day: no second pop-up');
   await page.getByRole('button', { name: "I'm low", exact: true }).click();                // but asking is always answered
   await page.getByRole('region', { name: 'Reach out' }).getByRole('button', { name: 'Me strong' }).click();
