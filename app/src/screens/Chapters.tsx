@@ -13,9 +13,12 @@ import type { Message } from '../lib/types';
 import type { Moment } from '../lib/moments';
 import { Tray } from './Tray';
 import { MomentList, useMoments } from './Moments';
+import { Flowchart, ReadEpisode } from './StoryViews';
 
 export function ChaptersView({ vault, creds, onOpenMessage }: { vault: Vault; creds: Creds | null; onOpenMessage: (id: string) => void }) {
   const { moments, messages } = useMoments(vault);
+  const [mode, setMode] = useState<'manage' | 'flow' | 'read'>('manage');
+  const [reading, setReading] = useState<string | undefined>();
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [proposals, setProposals] = useState<ChapterProposal[]>([]);
@@ -57,6 +60,13 @@ export function ChaptersView({ vault, creds, onOpenMessage }: { vault: Vault; cr
         <h1>Chapters</h1>
         <button disabled={busy || !cards.length} onClick={() => void run()}>{busy ? 'Looking…' : 'Look for chapters'}</button>
       </div>
+      <div className="row small" role="tablist" aria-label="Views">
+        {([['manage', 'Chapters'], ['flow', 'Flowchart'], ['read', 'Read an episode']] as const).map(([m, l]) =>
+          <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>{l}</button>)}
+      </div>
+      {mode === 'flow' && <Flowchart data={{ chapters, episodes, moments }} onRead={(id) => { setReading(id); setMode('read'); }} />}
+      {mode === 'read' && <ReadEpisode data={{ chapters, episodes, moments }} start={reading} />}
+      {mode === 'manage' && <>
       {!chapters.length && !proposals.length && <p className="muted">The main topics of your story, each with its episodes. Void suggests them once you have about five cards. Nothing appears here until you keep it.</p>}
       <Tray count={proposals.length} note={note || undefined}>
         {proposals.map((p) => <Proposal key={p.id} vault={vault} p={p} cardTitle={cardTitle} />)}
@@ -67,7 +77,7 @@ export function ChaptersView({ vault, creds, onOpenMessage }: { vault: Vault; cr
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (adding.trim()) { void createChapter(vault, adding); setAdding(''); } }}>
         <input type="text" aria-label="New chapter name" placeholder="Add a chapter of your own" value={adding} onChange={(e) => setAdding(e.target.value)} />
         <button type="submit" disabled={!adding.trim()}>Add chapter</button>
-      </form>
+      </form></>}
     </section>
   );
 }

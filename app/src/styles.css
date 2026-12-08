@@ -122,3 +122,10 @@ mark { background: none; color: inherit; text-decoration: underline dotted var(-
 .emoji-input { width: 4em; }
 .moment h4 { margin: 0; font-weight: 500; }
 .moment dt { color: var(--muted, #6b7785); margin-top: 6px; } .moment dd { margin: 0; }
+.flowwrap { height: 60vh; min-height: 320px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; touch-action: none; cursor: grab; }
+.flowwrap svg { display: block; }
+.edge { stroke: var(--line); stroke-width: 1.5; } .edge.link { stroke: var(--accent); stroke-dasharray: 4 3; }
+.snode rect { fill: var(--panel); stroke: var(--line); } .snode.chapter rect { stroke: var(--accent); }
+.snode text { fill: var(--text); font-size: 12px; pointer-events: none; }
+.snode { cursor: pointer; } .snode.sel rect, .snode:focus rect { stroke: var(--focus); stroke-width: 2; } .snode:focus { outline: none; }
+.reading { max-width: 38em; line-height: 1.7; } .reading h2, .reading h3 { font-weight: 500; }
