@@ -139,7 +139,10 @@
       "milestone": "M5",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/chapters.test.ts",
+        "match": "proposes chapters with a real quote each; invented quotes, unknown cards and diagnosis words are dropped, and nothing is a chapter until Keep"
+      }
     },
     {
       "id": "F14",
