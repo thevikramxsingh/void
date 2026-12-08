@@ -6,7 +6,7 @@ import { tokens } from './memory';
 export type Kind = 'first' | 'attended' | 'skipped' | 'cancelled' | 'break' | 'rejoined';
 export const KINDS: Kind[] = ['first', 'attended', 'skipped', 'cancelled', 'break', 'rejoined'];
 export const KIND_LABEL: Record<Kind, string> = { first: 'First session', attended: 'Attended', skipped: 'Skipped', cancelled: 'Cancelled', break: 'Started a break', rejoined: 'Rejoined' };
-export interface SessionEntry { id: string; kind: Kind; when: string; why: string; helped: string }   // when: 'YYYY-MM-DD', or 'YYYY-MM' when only the month is known
+export interface SessionEntry { id: string; kind: Kind; when: string; why: string; helped: string; therapistId?: string }   // when: 'YYYY-MM-DD', or 'YYYY-MM' when only the month is known
 export const sessionEvents = new EventTarget();
 const changed = () => sessionEvents.dispatchEvent(new Event('change'));
 
@@ -45,10 +45,10 @@ export async function listSessions(vault: Vault): Promise<SessionEntry[]> {
   return (await vault.list<SessionEntry>('sessions')).sort((a, b) => at(a.when).getTime() - at(b.when).getTime() || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
 }
 export class BadDate extends Error { constructor() { super('Type the date as 2024-03-14, or just the month: 2024-03 or March 2024.'); } }
-export async function saveSession(vault: Vault, s: { id?: string; kind: Kind; when: string; why?: string; helped?: string }): Promise<SessionEntry> {
+export async function saveSession(vault: Vault, s: { id?: string; kind: Kind; when: string; why?: string; helped?: string; therapistId?: string }): Promise<SessionEntry> {
   const when = parseWhen(s.when); if (!when) throw new BadDate();
   const q = QUESTIONS[s.kind];
-  const e: SessionEntry = { id: s.id ?? `se-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`, kind: s.kind, when, why: q ? (s.why ?? '').trim() : '', helped: q?.helped ? (s.helped ?? '').trim() : '' };
+  const e: SessionEntry = { id: s.id ?? `se-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`, kind: s.kind, when, why: q ? (s.why ?? '').trim() : '', helped: q?.helped ? (s.helped ?? '').trim() : '', ...(s.therapistId && ['first', 'attended', 'skipped', 'cancelled'].includes(s.kind) ? { therapistId: s.therapistId } : {}) };
   await vault.put('sessions', e.id, e); changed(); return e;
 }
 export async function removeSession(vault: Vault, id: string): Promise<void> { await vault.remove('sessions', id); changed(); }
