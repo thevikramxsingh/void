@@ -11,6 +11,7 @@ import { FeelBetterCoping } from './Coping';
 import { WinsSection } from './Wins';
 import { HabitsSection } from './Habits';
 import { FeelingRow } from './ReachOut';
+import { TherapistsSection } from './Therapists';
 import { isReady } from '../lib/providers';
 import { appOpened, pingTapped, pingTick, PING_TEXT } from '../lib/pings';
 
@@ -97,7 +98,7 @@ function RealView({ view, real, people, goSettings, focus, openMessage }: { view
   }
   if (view === 'therapy') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
-    return <><h1>Therapy</h1><BriefView vault={real.vault} creds={creds} /></>;
+    return <><h1>Therapy</h1><TherapistsSection vault={real.vault} /><BriefView vault={real.vault} creds={creds} /></>;
   }
   return <><h1>{NAV.find(([v]) => v === view)![1]}</h1><p className="muted">{COMING[view]}</p><p className="small muted">This part is built in a later step.</p></>;
 }

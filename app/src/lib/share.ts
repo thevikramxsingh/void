@@ -6,7 +6,7 @@ import type { Thread } from './threads';
 import type { Card } from './cards';
 import { makePdf, type PdfLine } from './pdf';
 
-export type ShareHow = 'download' | 'email' | 'whatsapp';
+export type ShareHow = 'download' | 'email' | 'whatsapp' | 'link';
 export interface ShareRecord { id: string; briefVersion: number; briefId: string; to: string; how: ShareHow; threads: boolean; createdAt: string }
 export interface ShareOptions { name: string; threads: boolean }
 
