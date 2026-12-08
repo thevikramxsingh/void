@@ -6,6 +6,7 @@ import { findQuote, hasDiagnosis, runJson, type Creds } from './jobs';
 import { keywordScore } from './memory';
 import { dropCardThreads, linkInBackground, repointThreads } from './threads';
 import { logActivity } from './activity';
+import { saveWinProposals } from './wins';
 
 export { findQuote };
 
@@ -61,8 +62,9 @@ Rules:
 5. Tags: people (as the user names them, e.g. "manager", "Riya"), feelings (the user's own words), places.
 5b. "who": each named person in the card, as {"name": the name the user used, "role": e.g. "manager", "span": when, e.g. "old job, 2025 to 2026" or "now"}. Only people the user gave a name; never invent a name, and never use a role word as a name. A new manager is a different person from the old one.
 6. Write in the language the user used, including Hinglish.
+7. "wins": things the user got through or did well that they would be glad to be reminded of later (for example "Got through the review", "Called Mom"), in their own words. Each needs "source" (the id of a message marked "You") and "quote" (an exact quote from that message). Only real wins the user described, never praise of your own. It is fine to return none.
 ${known}
-Answer with only this JSON object: {"cards": [{"kind": "new" | "update" | "merge", "target"?: string, "merge"?: string[], "title": string, "summary": string, "points": string[], "sources": [{"id": string, "quote": string}], "tags": {"people": string[], "feelings": string[], "places": string[]}, "who": [{"name": string, "role": string, "span": string}]}]}`;
+Answer with only this JSON object: {"wins": [{"text": string, "source": string, "quote": string}], "cards": [{"kind": "new" | "update" | "merge", "target"?: string, "merge"?: string[], "title": string, "summary": string, "points": string[], "sources": [{"id": string, "quote": string}], "tags": {"people": string[], "feelings": string[], "places": string[]}, "who": [{"name": string, "role": string, "span": string}]}]}`;
 }
 
 const strs = (x: unknown, max: number): string[] =>
@@ -119,6 +121,20 @@ export function checkCards(x: unknown, sources: Map<string, Message>, cardIds: S
   return out;
 }
 
+/** Wins the user described, each with a real quote from one of their own messages. Others are dropped. */
+export function checkWins(x: unknown, sources: Map<string, Message>): { text: string; messageId: string; quote: string }[] {
+  const list = (x as { wins?: unknown } | null)?.wins;
+  if (!Array.isArray(list)) return [];
+  const out: { text: string; messageId: string; quote: string }[] = [];
+  for (const w of list.slice(0, 5)) {
+    const text = typeof w?.text === 'string' ? w.text.trim().slice(0, 200) : '';
+    const m = typeof w?.source === 'string' ? sources.get(w.source) : undefined;
+    const quote = m && typeof w.quote === 'string' ? findQuote(m.text, w.quote) : null;
+    if (text && m && quote && !hasDiagnosis(text)) out.push({ text, messageId: m.id, quote });
+  }
+  return out;
+}
+
 const running = new Map<string, Promise<CardProposal[]>>();
 
 /**
@@ -148,7 +164,11 @@ async function run(vault: Vault, creds: Creds, topic: string, auto: boolean): Pr
     const nearby = cards.length <= NEARBY ? cards
       : [...cards].sort((a, b) => keywordScore(all, `${b.title} ${b.summary}`) - keywordScore(all, `${a.title} ${a.summary}`)).slice(0, NEARBY);
     const turn = send.map((m) => `[${m.id}] ${m.role === 'user' ? 'You' : 'Void'}: ${m.text}`).join('\n\n');
-    const drafts = await runJson(creds, buildCardSystem(nearby), [{ role: 'user', text: turn }], (x) => checkCards(x, mine, new Set(nearby.map((c) => c.id))));
+    const { cards: drafts, wins } = await runJson(creds, buildCardSystem(nearby), [{ role: 'user', text: turn }], (x) => {
+      const cards = checkCards(x, mine, new Set(nearby.map((c) => c.id)));
+      return cards ? { cards, wins: checkWins(x, mine) } : null;
+    });
+    await saveWinProposals(vault, wins, topic);
     const now = new Date().toISOString();
     proposals = drafts.map((d) => ({ ...d, id: rid('p'), status: 'proposed' as const, topic, createdAt: now }));
     for (const p of proposals) await vault.put('proposals', p.id, p);

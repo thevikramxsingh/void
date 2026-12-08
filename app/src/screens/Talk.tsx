@@ -14,6 +14,7 @@ import { cardRunDue, extractCards, pendingMessages } from '../lib/cards';
 import { CardTray, StorySoFar } from './Cards';
 import { MomentNudge } from './MomentNudge';
 import { FollowUps, HelpCard } from './Coping';
+import { WinFlash } from './Wins';
 import { spiralNoticed } from '../lib/coping';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
@@ -156,6 +157,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
         </div>
       </div>
       <FollowUps vault={vault} />
+      {spiral && lastUser && <WinFlash vault={vault} messageId={lastUser.id} />}
       {(badMoment || spiral) && <HelpCard vault={vault} onClose={() => { setBadMoment(false); if (lastUser) setHushed(lastUser.id); }} />}
       <CardTray vault={vault} creds={hasKey ? creds : null} />
       <StorySoFar vault={vault} />

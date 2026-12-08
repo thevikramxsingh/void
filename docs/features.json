@@ -194,7 +194,10 @@
       "milestone": "M6",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/wins.test.ts",
+        "match": "one past win shows on a calm card, never repeating within 7 days unless there are fewer than 3"
+      }
     },
     {
       "id": "F19",
