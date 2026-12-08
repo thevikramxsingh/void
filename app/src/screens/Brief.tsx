@@ -143,7 +143,7 @@ function Shared({ vault }: { vault: Vault }) {
     return () => { live = false; shareEvents.removeEventListener('change', load); };
   }, [vault]);
   if (!rows.length) return null;
-  const how: Record<ShareHow, string> = { download: 'PDF saved', email: 'Email', whatsapp: 'WhatsApp' };
+  const how: Record<ShareHow, string> = { download: 'PDF saved', email: 'Email', whatsapp: 'WhatsApp', link: 'Booking page' };
   return <section className="stack" aria-label="Shared">
     <h2>Shared</h2>
     <ul className="small">{rows.map((r) => <li key={r.id}>Version {r.briefVersion}, {how[r.how]}, to {r.to}, {new Date(r.createdAt).toLocaleString()}{r.threads ? ', with links between cards' : ''}</li>)}</ul>

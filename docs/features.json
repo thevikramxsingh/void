@@ -238,7 +238,10 @@
       "milestone": "M7",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/therapists.test.ts",
+        "match": "a therapist with only an email still works: the email draft opens with the request written"
+      }
     },
     {
       "id": "F23",

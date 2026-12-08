@@ -381,6 +381,8 @@ try {
   await check.getByText('The new version is in Therapy, under Brief.').waitFor();
   assert.equal(rec.briefCalls, briefsBefore + 1, 'a new brief version is written only when the user says so');
   assert.equal(rec.boosterCalls, 2, 'two small AI calls for a check-in');
+  // F22: after the check-in Void asks about a therapist; with an empty book it offers to add one (no dead end).
+  await page.getByText("Just talk to your therapist? You haven't added one yet.").waitFor();
 
   // F21 pings: off until switched on; one notification once the picked time has passed, inside the allowed hours; nothing outside them.
   await page.addInitScript(() => {
@@ -405,6 +407,27 @@ try {
   await reopen(at(10, 12));
   await page.waitForFunction(() => window.__pings.length === 1);
   assert.deepEqual(await page.evaluate(() => window.__pings), ['I found something I wanna talk about.']);
+
+  // F22: a therapist with only an email still works, and the brief that goes is the latest version.
+  await page.evaluate(() => { window.__opened = []; window.open = (u) => { window.__opened.push(String(u)); return null; }; });
+  await page.getByRole('button', { name: 'Therapy', exact: true }).first().click();
+  await page.getByText('Your book is empty.').waitFor();
+  await page.getByRole('button', { name: 'Add a therapist' }).click();
+  const form = page.getByLabel('Therapist details');
+  await form.getByLabel('Therapist name').fill('Dr Rao'); await form.getByLabel('Email', { exact: true }).fill('rao@example.com');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('Dr Rao', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Book a session' }).click();
+  const tp = page.getByRole('region', { name: 'Just talk to your therapist' });
+  await tp.getByText('Just talk to Dr Rao?').waitFor();
+  const [tdl] = await Promise.all([page.waitForEvent('download'), tp.getByRole('button', { name: 'Sure, why not' }).click()]);
+  const v = /void-brief-v(\d+)\.pdf/.exec(tdl.suggestedFilename())?.[1];
+  const opened = await page.evaluate(() => window.__opened);
+  assert.equal(opened.length, 1); assert.match(opened[0], /^mailto:rao%40example\.com/);
+  assert.ok(decodeURIComponent(opened[0]).includes(`version ${v}`), 'the email names the version of the PDF that was downloaded');
+  const latest = await page.getByRole('heading', { name: /^Share version \d+$/ }).textContent();
+  assert.equal(latest, `Share version ${v}`, 'the PDF is the newest brief version');
+  await tp.getByText('You finish the booking.').waitFor();
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
