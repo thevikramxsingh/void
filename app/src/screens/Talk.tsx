@@ -13,6 +13,7 @@ import { VoiceBar, VoiceDraft, audioSeconds } from './Voice';
 import { cardRunDue, extractCards, pendingMessages } from '../lib/cards';
 import { CardTray, StorySoFar } from './Cards';
 import { MomentNudge } from './MomentNudge';
+import { FollowUps, HelpCard } from './Coping';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
@@ -35,6 +36,11 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
 
   // The newest message that sounds like a formative moment (never a heavy one) gets the offer to save it.
   const lastMoment = [...(msgs ?? [])].reverse().find((m) => m.role === 'user' && m.flags?.moment && !m.flags?.heavy)?.id;
+  // F17: a calm card with one thing that helped, when overthinking is noticed in the newest message or the user asks for it.
+  const [badMoment, setBadMoment] = useState(false);
+  const [hushed, setHushed] = useState<string | null>(null);
+  const lastMsg = msgs?.[msgs.length - 2 >= 0 && msgs[msgs.length - 1]?.role === 'void' ? msgs.length - 2 : msgs.length - 1];
+  const spiral = settings.detection !== false && !!lastMsg && lastMsg.role === 'user' && !!lastMsg.flags?.overthinking && !lastMsg.flags?.heavy && hushed !== lastMsg.id;
   const justListen = !!settings.justListen;
   const creds = { provider: settings.provider, apiKey: settings.apiKey };
   const hasKey = isReady(settings.provider, settings.apiKey);
@@ -144,9 +150,12 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
         <h1>Talk</h1>
         <div className="row">
           <label className="check small" title="Void only acknowledges and asks nothing"><input type="checkbox" checked={justListen} onChange={toggleListen} /><span>Just listen</span></label>
+          <button className="link" onClick={() => setBadMoment(!badMoment)}>I'm having a bad moment</button>
           <button className="link" onClick={() => { endSession(topic); setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
         </div>
       </div>
+      <FollowUps vault={vault} />
+      {(badMoment || spiral) && <HelpCard vault={vault} onClose={() => { setBadMoment(false); if (lastMsg) setHushed(lastMsg.id); }} />}
       <CardTray vault={vault} creds={hasKey ? creds : null} />
       <StorySoFar vault={vault} />
       <div className="thread stack" aria-live="polite">
