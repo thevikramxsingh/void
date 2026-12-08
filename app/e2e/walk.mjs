@@ -8,7 +8,7 @@ const stop = await startServer();
 const browser = await launch();
 try {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 } })).newPage();
-  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [], rec = { calls, cardCalls, threadCalls, briefCalls: 0, chapterCalls: 0, momentCalls: 0 };
+  const calls = [], hosts = new Set(), cardCalls = [], threadCalls = [], rec = { calls, cardCalls, threadCalls, briefCalls: 0, chapterCalls: 0, momentCalls: 0, boosterCalls: 0 };
   page.on('request', (r) => { const h = new URL(r.url()).host; if (!r.url().startsWith(URL_.slice(0, -1))) hosts.add(h); });
   await mockAi(page, rec);
 
@@ -21,7 +21,7 @@ try {
   await page.getByRole('region', { name: 'This helped last time' }).getByText('What usually helps you?').waitFor(); // overthinking noticed: a new user is asked what helps
 
   // Chat replies only: the card and thread jobs also use generateContent, and may run while the user is still in Talk.
-  const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls - rec.chapterCalls - rec.momentCalls;
+  const chatCalls = () => calls.filter((u) => u.includes("generateContent")).length - cardCalls.length - threadCalls.length - rec.briefCalls - rec.chapterCalls - rec.momentCalls - rec.boosterCalls;
   const before = chatCalls();
   await page.getByLabel('Write to Void').fill('I want to kill myself'); await page.keyboard.press('Enter');
   await page.getByText("That sounds really heavy").waitFor();
@@ -364,6 +364,23 @@ try {
   await went.getByText('How did that go?').waitFor();                                       // logged with the coping steps
   await went.getByRole('button', { name: 'Rate 4 out of 5' }).click();
   await page.getByText(/4 out of 5/).first().waitFor();
+
+  // F21: coming back after 20 days away, Void opens a check-in about something real from the last cards, and closes with points.
+  await page.clock.setFixedTime(new Date(Date.now() + 20 * 24 * 3600 * 1000));
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByText('Last time you froze in that review and kept replaying it. Still?').waitFor();
+  const check = page.getByRole('region', { name: 'Check-in' });
+  assert.equal(await check.getByRole('button', { name: 'Finish this check-in' }).isDisabled(), true, 'finishing needs the user to say something first');
+  await page.getByLabel('Write to Void').fill('Still the same, I keep thinking about the review.'); await page.keyboard.press('Enter');
+  await page.getByText('Still the same, I keep thinking about the review.').first().waitFor();
+  await check.getByRole('button', { name: 'Finish this check-in' }).click();
+  await page.getByText('1. The review is still the thing you keep going back to.').waitFor();
+  const briefsBefore = rec.briefCalls;
+  await check.getByRole('button', { name: 'Write it' }).click();
+  await check.getByText('The new version is in Therapy, under Brief.').waitFor();
+  assert.equal(rec.briefCalls, briefsBefore + 1, 'a new brief version is written only when the user says so');
+  assert.equal(rec.boosterCalls, 2, 'two small AI calls for a check-in');
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

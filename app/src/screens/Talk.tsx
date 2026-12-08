@@ -15,6 +15,8 @@ import { CardTray, StorySoFar } from './Cards';
 import { MomentNudge } from './MomentNudge';
 import { FollowUps, HelpCard } from './Coping';
 import { WinFlash } from './Wins';
+import { BoosterBar } from './BoosterBar';
+import { activeBooster, boosterContext, boosterDue, DEFAULT_AWAY_DAYS, startBooster, type Booster } from '../lib/boosters';
 import { ReachOut } from './ReachOut';
 import { spiralNoticed } from '../lib/coping';
 import { lowMoodNoticed } from '../lib/nudge';
@@ -52,6 +54,19 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   const justListen = !!settings.justListen;
   const creds = { provider: settings.provider, apiKey: settings.apiKey };
   const hasKey = isReady(settings.provider, settings.apiKey);
+  // F21: a check-in after time away, once per return.
+  const [booster, setBooster] = useState<Booster | undefined>();
+  const askedBooster = useRef(false);
+  useEffect(() => { let live = true; void activeBooster(vault, topic).then((b) => { if (live) setBooster(b); }); return () => { live = false; }; }, [vault, topic]);
+  useEffect(() => {
+    if (!msgs || !hasKey || askedBooster.current) return;
+    askedBooster.current = true;
+    void boosterDue(vault, new Date(), settings.boosterDays ?? DEFAULT_AWAY_DAYS).then(async (due) => {
+      if (!due) return;
+      try { const b = await startBooster(vault, creds, new Date(), settings.boosterDays ?? DEFAULT_AWAY_DAYS); setTopic(b.topic); setBooster(b.booster); setMsgs((cur) => [...(cur ?? []), b.message]); }
+      catch { /* nothing to remember yet, or the provider is down: Talk opens as usual */ }
+    });
+  }, [msgs, hasKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cards (F9): one card run when a session ends. Failures are shown by the tray and the messages stay pending for the next run.
   const ending = useRef({ topic, creds, hasKey });
@@ -96,7 +111,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
       const history = msgs.filter((m) => m.topic === topic);
       // Search first, so the new message can't find itself.
       const memory = await searchMemory(vault, creds, t, { exclude: new Set(history.map((m) => m.id)), now }).catch(() => []);
-      const r = await respond(creds, history, t, { justListen, detect: settings.detection !== false, memory, today: dayOf(now), therapy: profile.therapy });
+      const r = await respond(creds, history, t, { justListen, detect: settings.detection !== false, booster: booster?.status === 'open' ? boosterContext(history.find((m) => m.role === 'void')) : undefined, memory, today: dayOf(now), therapy: profile.therapy });
       mine.flags = r.flags;
       await save(mine); setText('');
       await save({ id: rid(), day: dayOf(new Date()), topic, createdAt: new Date().toISOString(), role: 'void', text: r.text, source: 'typed', flags: r.heavy ? { ...NO_FLAGS, heavy: true } : undefined });
@@ -164,6 +179,7 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
         </div>
       </div>
       <FollowUps vault={vault} />
+      {booster && <BoosterBar vault={vault} creds={creds} booster={booster} canFinish={(msgs ?? []).some((m) => m.topic === topic && m.role === 'user')} onMessage={(m) => setMsgs((cur) => [...(cur ?? []), m])} onClosed={() => void activeBooster(vault, topic).then(setBooster)} />}
       {spiral && lastUser && <WinFlash vault={vault} messageId={lastUser.id} />}
       {(badMoment || spiral) && <HelpCard vault={vault} onClose={() => { setBadMoment(false); if (lastUser) setHushed(lastUser.id); }} />}
       {lowNoticed && lastUser && <ReachOut key={lastUser.id} vault={vault} trigger="low-mood" causeKey={lastUser.id} goSettings={goSettings} onDone={() => setLowHushed(lastUser.id)} />}

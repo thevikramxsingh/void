@@ -6,7 +6,7 @@ import type { Flags, Message, TherapyStatus } from './types';
 import { NO_FLAGS } from './types';
 
 export interface Reply { text: string; flags: Flags; heavy: boolean; usedAi: boolean }
-export interface ReplyOpts { justListen: boolean; detect: boolean; memory: Hit[]; today: string; therapy: TherapyStatus }
+export interface ReplyOpts { justListen: boolean; detect: boolean; booster?: string; memory: Hit[]; today: string; therapy: TherapyStatus }
 
 export function buildSystem(o: ReplyOpts): string {
   const mem = o.memory.length
@@ -21,7 +21,7 @@ Rules:
 5. Reply in the language the user wrote in, including Hinglish (Roman script mixed with English).
 6. If the words suggest the user may be thinking of hurting themselves, set heavy to true. Do not ask probing questions about it.
 7. ${o.detect ? 'Set overthinking true for looping, "what if" spirals or catastrophising. Set low_mood true for clearly low mood. ' : ''}Set moment true if they describe a past event that seems formative. These flags are quiet notes: never mention them or give the user a label in your reply.
-${mem}
+${o.booster ? `\nThis is a check-in after time away. ${o.booster}\nDraw out what has changed since then, one question at a time. Do not summarise yet.\n` : ''}${mem}
 Answer with only this JSON object: {"reply": string, "flags": {${o.detect ? '"overthinking": boolean, "low_mood": boolean, ' : ''}"heavy": boolean, "moment": boolean}}`;
 }
 

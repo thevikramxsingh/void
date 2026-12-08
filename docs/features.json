@@ -227,7 +227,10 @@
       "milestone": "M7",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/boosters.test.ts",
+        "match": "the story example: Arjun returns after 3 months and Void asks about the Sunday calls home, in his own words"
+      }
     },
     {
       "id": "F22",
