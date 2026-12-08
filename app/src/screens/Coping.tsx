@@ -71,8 +71,8 @@ function Rate({ vault, step }: { vault: Vault; step: CopingStep }) {
   const [note, setNote] = useState('');
   const name = step.detail ? `${TYPE_LABELS[step.type]}: ${step.detail}` : TYPE_LABELS[step.type];
   return (
-    <section className="tray stack" aria-label="How do you feel now">
-      <b>How do you feel now?</b>
+    <section className="tray stack" aria-label={step.kind === 'reach-out' ? 'How did that go' : 'How do you feel now'}>
+      <b>{step.kind === 'reach-out' ? 'How did that go?' : 'How do you feel now?'}</b>
       <span className="small muted">After: {name}</span>
       <div className="row" role="group" aria-label="1 is worse, 5 is much lighter">
         {[1, 2, 3, 4, 5].map((n) => <button key={n} onClick={() => void rateStep(vault, step.id, n, note)} aria-label={`Rate ${n} out of 5`}>{n}</button>)}

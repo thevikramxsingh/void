@@ -15,7 +15,9 @@ import { CardTray, StorySoFar } from './Cards';
 import { MomentNudge } from './MomentNudge';
 import { FollowUps, HelpCard } from './Coping';
 import { WinFlash } from './Wins';
+import { ReachOut } from './ReachOut';
 import { spiralNoticed } from '../lib/coping';
+import { lowMoodNoticed } from '../lib/nudge';
 
 interface Props { vault: Vault; settings: Settings; profile: Profile; people: People; goSettings: () => void; onSettings: (s: Settings) => void; focus?: string | null }
 
@@ -43,6 +45,10 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   const [hushed, setHushed] = useState<string | null>(null);
   const lastUser = [...(msgs ?? [])].reverse().find((m) => m.role === 'user');
   const spiral = spiralNoticed(msgs ?? [], settings.detection, hushed);
+  // F20: the 8-minute nudge, when low mood is noticed in the newest message or the user taps I'm low.
+  const [lowTap, setLowTap] = useState<string | null>(null);
+  const [lowHushed, setLowHushed] = useState<string | null>(null);
+  const lowNoticed = lowMoodNoticed(msgs ?? [], settings.detection, lowHushed);
   const justListen = !!settings.justListen;
   const creds = { provider: settings.provider, apiKey: settings.apiKey };
   const hasKey = isReady(settings.provider, settings.apiKey);
@@ -153,12 +159,15 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
         <div className="row">
           <label className="check small" title="Void only acknowledges and asks nothing"><input type="checkbox" checked={justListen} onChange={toggleListen} /><span>Just listen</span></label>
           <button className="link" onClick={() => setBadMoment(!badMoment)}>I'm having a bad moment</button>
+          <button className="link" onClick={() => setLowTap(`tap-${Date.now()}`)}>I'm low</button>
           <button className="link" onClick={() => { endSession(topic); setTopic(newTopic()); setErr(''); }}>Start a new topic</button>
         </div>
       </div>
       <FollowUps vault={vault} />
       {spiral && lastUser && <WinFlash vault={vault} messageId={lastUser.id} />}
       {(badMoment || spiral) && <HelpCard vault={vault} onClose={() => { setBadMoment(false); if (lastUser) setHushed(lastUser.id); }} />}
+      {lowNoticed && lastUser && <ReachOut key={lastUser.id} vault={vault} trigger="low-mood" causeKey={lastUser.id} goSettings={goSettings} onDone={() => setLowHushed(lastUser.id)} />}
+      {lowTap && <ReachOut key={lowTap} vault={vault} trigger="tap" causeKey={lowTap} goSettings={goSettings} onDone={() => setLowTap(null)} />}
       <CardTray vault={vault} creds={hasKey ? creds : null} />
       <StorySoFar vault={vault} />
       <div className="thread stack" aria-live="polite">
