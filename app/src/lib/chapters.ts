@@ -167,7 +167,7 @@ export async function moveChapter(vault: Vault, id: string, dir: -1 | 1): Promis
 }
 /** Deleting a chapter removes its episodes. The cards stay. */
 export async function deleteChapter(vault: Vault, id: string): Promise<void> {
-  for (const e of await listEpisodes(vault, id)) await vault.remove('episodes', e.id);
+  for (const e of await listEpisodes(vault, id)) await deleteEpisode(vault, e.id);
   await vault.remove('chapters', id);
   changed();
 }
@@ -200,7 +200,12 @@ export async function moveEpisode(vault: Vault, id: string, dir: -1 | 1): Promis
   for (const [n, x] of all.entries()) if (x.order !== n) await vault.put('episodes', x.id, { ...x, order: n });
   changed();
 }
-export async function deleteEpisode(vault: Vault, id: string): Promise<void> { await vault.remove('episodes', id); changed(); }
+/** Deleting an episode removes the moments in it (the UI asks first). The cards stay. */
+export async function deleteEpisode(vault: Vault, id: string): Promise<void> {
+  for (const m of await vault.list<{ id: string; episodeId: string }>('moments')) if (m.episodeId === id) await vault.remove('moments', m.id);
+  await vault.remove('episodes', id);
+  changed();
+}
 /** Which cards an episode holds. A card moves here from any other episode, so it sits in one place only. */
 export async function setEpisodeCards(vault: Vault, id: string, cardIds: string[]): Promise<void> {
   for (const e of await listEpisodes(vault)) {

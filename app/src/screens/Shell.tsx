@@ -71,7 +71,7 @@ function RealView({ view, real, people, goSettings, focus, openMessage }: { view
   }
   if (view === 'chapters') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;
-    return <ChaptersView vault={real.vault} creds={creds} />;
+    return <ChaptersView vault={real.vault} creds={creds} onOpenMessage={openMessage} />;
   }
   if (view === 'therapy') {
     const creds = isReady(real.settings.provider, real.settings.apiKey) ? { provider: real.settings.provider, apiKey: real.settings.apiKey } : null;

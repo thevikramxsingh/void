@@ -48,6 +48,13 @@ await page.route('**/generativelanguage.googleapis.com/**', (route) => {
       episodes: [{ name: 'Ep1 The review', cards: [froze] }, { name: 'Ep2 The nights', cards: [sleep] }] }] : [];
     return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ chapters }) }] } }] } });
   }
+  if (u.includes('generateContent') && route.request().postData().includes("Void's moment writer")) {
+    rec.momentCalls = (rec.momentCalls ?? 0) + 1;
+    const said = JSON.parse(route.request().postData()).contents[0].parts[0].text;
+    const id = said.match(/\[([^\]]+)\] You: When I was nine/)?.[1];
+    return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'The school recital', what: 'I froze at the school recital while everyone watched, and replayed it for days.',
+      felt: 'Terrified of disappointing my parents.', wish: '', blame: '', color: '#6f8b94', emoji: '😶', sources: [{ id, quote: 'I froze at the school recital' }] }) }] } }] } });
+  }
   if (u.includes('generateContent') && route.request().postData().includes("Void's thread finder")) {
     const said = JSON.parse(route.request().postData()).contents[0].parts[0].text; rec.threadCalls.push(said);
     const other = said.match(/Other cards:\n\[([^\]]+)\] \([^)]*\) Froze in the review/)?.[1];
@@ -56,7 +63,8 @@ await page.route('**/generativelanguage.googleapis.com/**', (route) => {
       quotes: { new: 'replaying what my manager said', other: 'My manager made the review go badly' } }] : [];
     return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ threads }) }] } }] } });
   }
-  if (u.includes('generateContent')) return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Which part of that review is still with you? And how did your body feel?', flags: { overthinking: true } }) }] } }] } });
+  if (u.includes('generateContent')) return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Which part of that review is still with you? And how did your body feel?',
+    flags: { overthinking: true, moment: route.request().postData().includes('school recital') } }) }] } }] } });
   return route.fulfill({ json: { models: [] } });
 });
 }

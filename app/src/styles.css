@@ -115,3 +115,10 @@ mark { background: none; color: inherit; text-decoration: underline dotted var(-
 .panel { margin: 0; } .panel h3 { margin: 0; }
 .tlist { padding-left: 1.1em; margin: 0; } .tlist li { margin: 4px 0; }
 .reason { margin: 0; }
+.feeling { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex: none; }
+.feeling img { width: 100%; height: 100%; object-fit: cover; }
+.swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--line); }
+.swatch[aria-pressed="true"] { outline: 2px solid var(--text, currentColor); outline-offset: 2px; }
+.emoji-input { width: 4em; }
+.moment h4 { margin: 0; font-weight: 500; }
+.moment dt { color: var(--muted, #6b7785); margin-top: 6px; } .moment dd { margin: 0; }
