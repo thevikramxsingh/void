@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "eval:real": "vitest run --config vitest.eval.config.ts",
-    "e2e": "npm run build && node e2e/walk.mjs && node e2e/story.mjs"
+    "e2e": "npm run build && node e2e/walk.mjs && node e2e/story.mjs && node e2e/perf.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

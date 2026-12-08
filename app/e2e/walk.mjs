@@ -226,6 +226,30 @@ try {
   await page.getByRole('button', { name: 'Chapters', exact: true }).click();
   await page.getByRole('article', { name: 'Moment: The school recital' }).waitFor(); // moments survive lock and reload
 
+  // The Board's chapter filter shows only the cards in the chosen chapter.
+  await page.getByLabel('New chapter name').fill('Empty chapter'); await page.getByRole('button', { name: 'Add chapter' }).click();
+  await page.getByRole('article', { name: 'Chapter: Empty chapter', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Board', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Board', exact: true }).last().click();
+  await page.getByLabel('Filter by chapter').selectOption({ label: 'Work and nights' });
+  assert.equal(await page.locator('article.note.dim').count(), 0, 'both cards are in this chapter');
+  await page.getByLabel('Filter by chapter').selectOption({ label: 'Empty chapter' });
+  assert.equal(await page.locator('article.note.dim').count(), 2, 'no card is in the empty chapter, so both fade');
+  await page.getByRole('button', { name: 'Chapters', exact: true }).click();
+
+  // The two story views: the flowchart (zoom, click to open) and a calm reading view of one episode. No AI.
+  const aiBefore = calls.length;
+  await page.getByRole('tab', { name: 'Flowchart' }).click();
+  await page.getByRole('button', { name: 'Chapter: Work and nights' }).waitFor();
+  await page.getByRole('button', { name: 'Moment: The school recital' }).click();
+  await page.getByRole('article', { name: 'Opened' }).getByText('I froze at the school recital while everyone watched, and replayed it for days.').waitFor();
+  const z0 = await page.locator('svg[data-zoom]').getAttribute('data-zoom');
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  assert.notEqual(await page.locator('svg[data-zoom]').getAttribute('data-zoom'), z0, 'zoom works');
+  await page.getByRole('article', { name: 'Opened' }).getByRole('button', { name: 'Read this episode' }).click();
+  await page.getByRole('article', { name: 'Page: The school recital' }).getByText('It felt like this: Terrified of disappointing my parents.').waitFor();
+  assert.equal(calls.length, aiBefore, 'the story views make no AI call');
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }

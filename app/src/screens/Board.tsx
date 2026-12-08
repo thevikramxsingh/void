@@ -8,19 +8,32 @@ import { deleteCard, updateCard, type Card } from '../lib/cards';
 import { drawThread, linkPending, loadLayout, NOTE_H, NOTE_W, placeCards, removeThread, renameThread, saveLayout, type Layout, type Thread } from '../lib/threads';
 import { readPref, writePref } from '../lib/prefs';
 import { CardTray, useBoardData } from './Cards';
+import { chapterEvents, listChapters, listEpisodes, type Chapter, type Episode } from '../lib/chapters';
 
 type Pos = { x: number; y: number };
 type Sel = { kind: 'card' | 'thread'; id: string } | null;
-interface Filter { person: string; feeling: string }
+interface Filter { person: string; feeling: string; chapter?: Set<string> }  // chapter: the ids of the cards in it, when one is picked
 
 const matches = (c: Card, f: Filter) =>
-  (!f.person || c.tags.people.includes(f.person)) && (!f.feeling || c.tags.feelings.includes(f.feeling));
+  (!f.person || c.tags.people.includes(f.person)) && (!f.feeling || c.tags.feelings.includes(f.feeling)) && (!f.chapter || f.chapter.has(c.id));
 const uniq = (xs: string[]) => [...new Set(xs)].sort((a, b) => a.localeCompare(b));
 
 export function Board({ vault, creds, onOpenMessage }: { vault: Vault; creds: Creds | null; onOpenMessage: (id: string) => void }) {
   const { cards, threads } = useBoardData(vault);
   const [view, setView] = useState<'board' | 'list'>(readPref('void.boardView') === 'list' ? 'list' : 'board');
-  const [filter, setFilter] = useState<Filter>({ person: '', feeling: '' });
+  const [picked, setFilter] = useState<Filter>({ person: '', feeling: '' });
+  const [chapterId, setChapterId] = useState('');
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [episodes, setEpisodes] = useState<Episode[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => void Promise.all([listChapters(vault), listEpisodes(vault)]).then(([c, e]) => { if (live) { setChapters(c); setEpisodes(e); } });
+    load();
+    chapterEvents.addEventListener('change', load);
+    return () => { live = false; chapterEvents.removeEventListener('change', load); };
+  }, [vault]);
+  const chapterCards = chapterId ? new Set(episodes.filter((e) => e.chapterId === chapterId).flatMap((e) => e.cardIds)) : undefined;
+  const filter: Filter = { ...picked, chapter: chapterCards };
   const [sel, setSel] = useState<Sel>(null);
   const [linking, setLinking] = useState<{ a: string; b: string } | null>(null);
 
@@ -45,13 +58,15 @@ export function Board({ vault, creds, onOpenMessage }: { vault: Vault; creds: Cr
             <button aria-pressed={view === 'board'} onClick={() => pick('board')}>Board</button>
             <button aria-pressed={view === 'list'} onClick={() => pick('list')}>List</button>
           </div>
-          <select aria-label="Filter by person" value={filter.person} onChange={(e) => setFilter({ ...filter, person: e.target.value })}>
+          <select aria-label="Filter by person" value={picked.person} onChange={(e) => setFilter({ ...picked, person: e.target.value })}>
             <option value="">Everyone</option>{people.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
-          <select aria-label="Filter by feeling" value={filter.feeling} onChange={(e) => setFilter({ ...filter, feeling: e.target.value })}>
+          <select aria-label="Filter by feeling" value={picked.feeling} onChange={(e) => setFilter({ ...picked, feeling: e.target.value })}>
             <option value="">Every feeling</option>{feelings.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
-          <select aria-label="Filter by chapter" disabled title="Chapters come with Your story"><option>No chapters yet</option></select>
+          <select aria-label="Filter by chapter" value={chapterId} onChange={(e) => setChapterId(e.target.value)} disabled={!chapters.length} title={chapters.length ? undefined : 'Chapters show here once you keep some'}>
+            <option value="">{chapters.length ? 'Every chapter' : 'No chapters yet'}</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
         </div>
         {view === 'board'
           ? <Canvas vault={vault} cards={cards} threads={shownThreads} filter={filter} sel={sel} onSelect={setSel} onLink={(a, b) => setLinking({ a, b })} />
