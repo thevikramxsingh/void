@@ -6,7 +6,7 @@ import { listFeelings, LOW_FEELING } from './feeling';
 
 export type Mode = '' | 'in person' | 'online' | 'phone';
 export type TStatus = 'current' | 'past' | 'considering';
-export interface Therapist { id: string; name: string; bookingLink: string; whatsapp: string; email: string; phone: string; mode: Mode; status: TStatus }
+export interface Therapist { id: string; name: string; bookingLink: string; whatsapp: string; email: string; phone: string; mode: Mode; status: TStatus; dates?: string; notes?: string }
 export const therapistEvents = new EventTarget();
 const changed = () => therapistEvents.dispatchEvent(new Event('change'));
 
@@ -15,7 +15,7 @@ export async function listTherapists(vault: Vault): Promise<Therapist[]> {
 }
 export async function saveTherapist(vault: Vault, t: Partial<Therapist> & { name: string }): Promise<Therapist> {
   const full: Therapist = { id: t.id ?? `th-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`, name: t.name.trim(), bookingLink: (t.bookingLink ?? '').trim(),
-    whatsapp: (t.whatsapp ?? '').trim(), email: (t.email ?? '').trim(), phone: (t.phone ?? '').trim(), mode: t.mode ?? '', status: t.status ?? 'considering' };
+    whatsapp: (t.whatsapp ?? '').trim(), email: (t.email ?? '').trim(), phone: (t.phone ?? '').trim(), mode: t.mode ?? '', status: t.status ?? 'considering', dates: (t.dates ?? '').trim(), notes: (t.notes ?? '').trim() };
   await vault.put('therapists', full.id, full); changed(); return full;
 }
 export async function removeTherapist(vault: Vault, id: string): Promise<void> { await vault.remove('therapists', id); changed(); }

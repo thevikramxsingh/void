@@ -455,6 +455,53 @@ try {
   await sess.getByRole('alert').getByText('Type the date as 2024-03-14').waitFor();
   await sess.getByLabel('Session details').getByRole('button', { name: 'Cancel' }).click();
 
+  // F24: a photo of a prescription is added in under 30 seconds and found later by its medicine name.
+  const rcd = page.getByRole('region', { name: 'Records' });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const rcdStart = Date.now();
+  await rcd.getByRole('button', { name: 'Add a record' }).click();
+  const rf = rcd.getByLabel('Record details');
+  await rf.getByLabel('Medicine name').fill('Sertralex 50');
+  await rf.getByLabel('Add a file or photo').setInputFiles({ name: 'prescription.png', mimeType: 'image/png', buffer: png });
+  await rf.getByText('prescription.png').waitFor();
+  await rf.getByRole('button', { name: 'Save' }).click();
+  await rcd.getByRole('img', { name: /Sertralex 50 \(prescription\.png\)/ }).waitFor();
+  assert.ok(Date.now() - rcdStart < 30000, 'adding a prescription photo takes under 30 seconds');
+  await rcd.getByLabel('Search my records').fill('sertra');
+  await rcd.getByRole('region', { name: 'Search results' }).getByText('Sertralex 50').waitFor();
+  await rcd.getByLabel('Search my records').fill('nothing like this');
+  await rcd.getByText('Nothing found for "nothing like this".').waitFor();
+  await rcd.getByLabel('Search my records').fill('');
+  // a file that is not allowed is refused in words
+  await rcd.getByRole('button', { name: 'Add a record' }).click();
+  await rcd.getByLabel('Add a file or photo').setInputFiles({ name: 'run.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('x') });
+  await rcd.getByRole('alert').getByText('PDF, JPG, PNG or HEIC').waitFor();
+  await rcd.getByLabel('Record details').getByRole('button', { name: 'Cancel' }).click();
+  // scores show as a chart with no reading of them
+  for (const [d, v] of [['2026-09-01', '12'], ['2026-10-01', '8']]) {
+    await rcd.getByRole('button', { name: 'Add a record' }).click();
+    const sf = rcd.getByLabel('Record details');
+    await sf.getByLabel('Type').selectOption({ label: 'Score' });
+    await sf.getByLabel('Score name (like PHQ-9)').fill('PHQ-9'); await sf.getByLabel('Date').fill(d); await sf.getByLabel('Value').fill(v);
+    await sf.getByRole('button', { name: 'Save' }).click(); await sf.waitFor({ state: 'detached' });
+  }
+  await rcd.getByRole('figure', { name: 'PHQ-9 chart' }).getByText('12 (2026-09-01), 8 (2026-10-01)').waitFor();
+  // the therapist book: what worked, Contact again, and Hand over my brief
+  const book = page.getByRole('region', { name: 'Therapists' });
+  await book.getByRole('button', { name: 'Edit' }).click();
+  await book.getByLabel('What worked').fill('evening slots, short notes');
+  await book.getByLabel('Therapist details').getByRole('button', { name: 'Save' }).click();
+  await book.getByText('evening slots, short notes').waitFor();
+  await page.evaluate(() => { window.__opened.length = 0; });
+  await book.getByRole('button', { name: 'Contact again' }).click();
+  await book.getByText('An email draft is open.', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => window.__opened.length), 1);
+  assert.ok(!decodeURIComponent(await page.evaluate(() => window.__opened[0])).includes('version'), 'Contact again carries no brief');
+  const [hdl] = await Promise.all([page.waitForEvent('download'), book.getByRole('button', { name: 'Hand over my brief' }).click()]);
+  assert.match(hdl.suggestedFilename(), /^void-brief-v\d+\.pdf$/);
+  await rcd.getByLabel('Search my records').fill('evening');
+  await rcd.getByRole('region', { name: 'Search results' }).getByText('Dr Rao').waitFor();
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }
