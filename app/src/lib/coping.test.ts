@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createVault, wipeDatabase } from './store';
-import { addToldStep, followUpsDue, listSteps, rateStep, suggestStep, tryStep } from './coping';
+import { spiralNoticed, addToldStep, followUpsDue, listSteps, rateStep, suggestStep, tryStep } from './coping';
 
 beforeEach(async () => { await wipeDatabase(); });
 
@@ -53,5 +53,18 @@ describe('"This helped last time" (F17)', () => {
     const done = await rateStep(vault, s.id, 4, 'calmer');
     expect(done).toMatchObject({ feltAfter: 4, note: 'calmer' });
     expect(await followUpsDue(vault, AT(5), AT(1, 50))).toHaveLength(0);
+  });
+
+  it('the card shows by itself only for a noticed spiral: not with detection off, not for a heavy message, not once put away, not after a newer message', () => {
+    const u = (id: string, flags = {}) => ({ id, role: 'user', flags });
+    const v = (id: string) => ({ id, role: 'void' });
+    const spiral = [u('a', { overthinking: true }), v('b')];
+    expect(spiralNoticed(spiral, undefined, null)).toBe(true);
+    expect(spiralNoticed(spiral, true, null)).toBe(true);
+    expect(spiralNoticed(spiral, false, null)).toBe(false);
+    expect(spiralNoticed([u('a', { overthinking: true, heavy: true }), v('b')], true, null)).toBe(false);
+    expect(spiralNoticed(spiral, true, 'a')).toBe(false);
+    expect(spiralNoticed([...spiral, u('c'), v('d')], true, null)).toBe(false);
+    expect(spiralNoticed([u('a')], true, null)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 // "This helped last time" (F17): one suggestion from the user's own steps, the question for a new user, and "How do you feel now?".
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Vault } from '../lib/store';
-import { addToldStep, copingEvents, followUpsDue, listSteps, rateStep, STEP_TYPES, suggestStep, tryStep, TYPE_LABELS, type CopingStep, type StepType, type Suggestion } from '../lib/coping';
+import { APP_OPENED, addToldStep, copingEvents, followUpsDue, listSteps, rateStep, STEP_TYPES, suggestStep, tryStep, TYPE_LABELS, type CopingStep, type StepType, type Suggestion } from '../lib/coping';
 
 /** Re-reads when any step changes. */
 function useSteps(vault: Vault) {
@@ -55,12 +55,11 @@ export function HelpCard({ vault, onClose }: { vault: Vault; onClose?: () => voi
 
 /** "How do you feel now?" for steps tried: after 30 minutes, or when the user comes back. */
 export function FollowUps({ vault }: { vault: Vault }) {
-  const since = useRef(new Date());
   const steps = useSteps(vault);
   const [due, setDue] = useState<CopingStep[]>([]);
   useEffect(() => {
     let live = true;
-    const check = () => void followUpsDue(vault, new Date(), since.current).then((d) => { if (live) setDue(d); });
+    const check = () => void followUpsDue(vault, new Date(), APP_OPENED).then((d) => { if (live) setDue(d); });
     check();
     const id = setInterval(check, 30_000);
     return () => { live = false; clearInterval(id); };

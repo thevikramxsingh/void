@@ -271,8 +271,8 @@ try {
 
   // F17: a new user is asked what helps; the suggestion then comes from that answer; after trying it Void asks how they feel;
   // a "didn't help" rating takes it out of the suggestions. No AI call.
-  await page.waitForTimeout(800);   // leaving Talk finishes its own card run; that is not part of this step
-  const aiNow = calls.length;
+  const chatNow = chatCalls();      // chat replies only: card, thread, brief, chapter and moment jobs are counted apart, so a background run cannot confuse this
+
   await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
   await page.getByRole('button', { name: "I'm having a bad moment" }).click();
   const help = page.getByRole('region', { name: 'This helped last time' });
@@ -282,20 +282,22 @@ try {
   await help.getByText('You said a walk usually helps.').waitFor();
   await help.getByRole('button', { name: "I'll try it" }).click();
   await help.getByText("I'll ask how you feel in a little while").waitFor();
-  assert.equal(calls.length, aiNow, 'asking what helps and trying it make no AI call');
+  assert.equal(chatCalls(), chatNow, 'asking what helps and trying it make no chat call');
+  // Switching screens right after trying a step must not ask early: the question comes after 30 minutes, or on a return.
+  await page.getByRole('button', { name: 'Talk', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  assert.equal(await page.getByText('How do you feel now?').count(), 0, 'not asked straight away');
   await page.reload();
   await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
   const how = page.getByRole('region', { name: 'How do you feel now' });
   await how.getByText('How do you feel now?').waitFor();     // the user came back
-  await page.waitForTimeout(800);                            // reopening Talk may finish an old card run; that is not part of this step
-  const aiAfterReload = calls.length;
   await how.getByLabel('A note (optional)').fill('rained, felt worse');
   await how.getByRole('button', { name: 'Rate 1 out of 5' }).click();
   await page.getByText(/1 out of 5. "rained, felt worse"/).waitFor();
   await page.getByRole('button', { name: "I'm having a bad moment" }).click();
   await page.getByRole('region', { name: 'This helped last time' }).getByText('What usually helps you?').waitFor(); // the walk is not repeated blindly
-  assert.equal(calls.length, aiAfterReload, 'rating a step and asking again make no AI call');
+  assert.equal(chatCalls(), chatNow, 'rating a step and asking again make no chat call');
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

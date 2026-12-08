@@ -14,6 +14,9 @@ export interface CopingStep {
 export interface StepInput { type: StepType; detail: string }
 export interface Suggestion { step: CopingStep; text: string }
 
+/** When this page was opened. "When the user returns" means a step tried before this, so it must not be the time a screen mounted. */
+export const APP_OPENED = new Date();
+
 export const copingEvents = new EventTarget();
 const changed = () => copingEvents.dispatchEvent(new Event('change'));
 const rid = () => `cs-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -86,4 +89,14 @@ export async function suggestStep(vault: Vault, now = new Date()): Promise<Sugge
   const near = best.usedAt && Math.abs(new Date(best.usedAt).getHours() - now.getHours()) <= 1;
   const when = near && best.type !== 'friend' ? ` at ${hourWord(new Date(best.usedAt!).getHours())}` : '';
   return { step: best, text: `${label(best)}${when} helped last time. You felt ${feltWord(best.feltAfter)} after.` };
+}
+
+/** Show the calm card in Talk by itself? Only when detection is on, the newest message is the user's, noticed as overthinking,
+ *  not a heavy moment (heavy takes over, no suggestions), and not already put away by the user. */
+export function spiralNoticed(msgs: { id: string; role: string; flags?: { overthinking?: boolean; heavy?: boolean } }[], detection: boolean | undefined, hushed: string | null): boolean {
+  if (detection === false) return false;
+  const last = [...msgs].reverse().find((m) => m.role === 'user');
+  if (!last || last.flags?.heavy || !last.flags?.overthinking || hushed === last.id) return false;
+  // Only while it is the latest thing said: if the user wrote again, that newer message decides.
+  return msgs[msgs.length - 1] === last || msgs[msgs.length - 2] === last;
 }
