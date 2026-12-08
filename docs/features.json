@@ -260,7 +260,10 @@
       "milestone": "M8",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/records.test.ts",
+        "match": "a prescription photo with a medicine name is found later by searching that name (any case, part of a word), and not by another"
+      }
     },
     {
       "id": "F25",
