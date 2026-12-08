@@ -249,7 +249,10 @@
       "milestone": "M8",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/sessions.test.ts",
+        "match": "the story example: first session, a skip, a long break and a rejoin show in order, with her answers and the gaps"
+      }
     },
     {
       "id": "F24",

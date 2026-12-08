@@ -429,6 +429,32 @@ try {
   assert.equal(latest, `Share version ${v}`, 'the PDF is the newest brief version');
   await tp.getByText('You finish the booking.').waitFor();
 
+  // F23: Meera's story: a first session, a skip, a long break and a rejoin, with her answers beside each gap.
+  const sess = page.getByRole('region', { name: 'Sessions' });
+  const addSession = async (kind, when, answers = {}) => {
+    await sess.getByRole('button', { name: 'Add to my timeline' }).click();
+    const f = sess.getByLabel('Session details');
+    await f.getByLabel('What happened').selectOption({ label: kind });
+    await f.getByLabel('When', { exact: true }).fill(when);
+    for (const [q, a] of Object.entries(answers)) await f.getByLabel(q).fill(a);
+    await f.getByRole('button', { name: 'Save' }).click();
+    await f.waitFor({ state: 'detached' });
+  };
+  await addSession('Rejoined', '2025-01', { 'What made you rejoin?': 'the 2 am spirals came back' });
+  await addSession('First session', 'January 2024');
+  await addSession('Skipped', '2024-03-14', { 'Why did you skip?': 'work deadline and I was too tired', 'What helped after?': 'a walk with Tanvi' });
+  await addSession('Started a break', 'around April 2024', { 'Why did it pause?': 'busy months at work' });
+  const kinds = await sess.getByRole('list', { name: 'Timeline' }).locator('h3').allTextContents();
+  assert.deepEqual(kinds, ['First session', 'Skipped', 'Started a break', 'Rejoined'], 'entries sit in date order however they were added');
+  await sess.getByText('about 9 months later').waitFor();
+  await sess.getByText('busy months at work').first().waitFor();
+  await sess.getByText('The break from around Apr 2024 lasted about 9 months until you rejoined.').waitFor();
+  await sess.getByRole('button', { name: 'Add to my timeline' }).click();
+  await sess.getByLabel('Session details').getByLabel('When', { exact: true }).fill('last spring');
+  await sess.getByLabel('Session details').getByRole('button', { name: 'Save' }).click();
+  await sess.getByRole('alert').getByText('Type the date as 2024-03-14').waitFor();
+  await sess.getByLabel('Session details').getByRole('button', { name: 'Cancel' }).click();
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }
