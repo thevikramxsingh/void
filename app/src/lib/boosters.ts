@@ -29,7 +29,8 @@ export async function boosterDue(vault: Vault, now = new Date(), days = DEFAULT_
   return (await vault.list<unknown>('cards')).length > 0;
 }
 
-const cardText = (c: Card) => [c.title, c.summary, ...c.points, ...c.sources.map((s) => s.quote)].join('\n');
+/** Only the user's own words from a card (its source quotes), never the card's own title or summary, which the AI wrote. */
+const userWords = (c: Card) => c.sources.map((s) => s.quote).join('\n');
 
 /** The last few cards, and the threads between them, are what a check-in is about. Picked by code. */
 async function recent(vault: Vault): Promise<{ cards: Card[]; threads: Thread[] }> {
@@ -51,7 +52,7 @@ Answer with only this JSON object: {"opener": string, "card": string, "quote": s
 function checkOpener(x: unknown, cards: Card[]): { opener: string; cardId: string } | null {
   const o = x as { opener?: unknown; card?: unknown; quote?: unknown } | null;
   const c = cards.find((k) => k.id === o?.card);
-  if (!o || !c || typeof o.opener !== 'string' || typeof o.quote !== 'string' || !findQuote(cardText(c), o.quote)) return null;
+  if (!o || !c || typeof o.opener !== 'string' || typeof o.quote !== 'string' || !findQuote(userWords(c), o.quote)) return null;
   const opener = oneQuestion(o.opener);
   return opener.endsWith('?') && !hasDiagnosis(opener) ? { opener, cardId: c.id } : null;
 }
@@ -94,7 +95,7 @@ Answer with only this JSON object: {"points": [{"text": string, "quote": string}
 function checkPoints(x: unknown, said: Message[], cards: Card[]): Point[] | null {
   const list = (x as { points?: unknown } | null)?.points;
   if (!Array.isArray(list)) return null;
-  const texts = [...said.map((m) => m.text), ...cards.map(cardText)];
+  const texts = [...said.map((m) => m.text), ...cards.map(userWords)];
   const out: Point[] = [];
   for (const p of list.slice(0, 6)) {
     const text = typeof p?.text === 'string' ? p.text.trim() : '';
