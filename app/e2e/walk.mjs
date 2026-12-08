@@ -382,6 +382,30 @@ try {
   assert.equal(rec.briefCalls, briefsBefore + 1, 'a new brief version is written only when the user says so');
   assert.equal(rec.boosterCalls, 2, 'two small AI calls for a check-in');
 
+  // F21 pings: off until switched on; one notification once the picked time has passed, inside the allowed hours; nothing outside them.
+  await page.addInitScript(() => {
+    window.__pings = [];
+    class FakeNotification { constructor(t, o) { window.__pings.push(o?.body); } close() {} }
+    FakeNotification.permission = 'granted'; FakeNotification.requestPermission = async () => 'granted';
+    window.Notification = FakeNotification;
+  });
+  const at = (days, hour) => { const d = new Date(Date.now() + days * 24 * 3600 * 1000); d.setHours(hour, 0, 0, 0); return d; };
+  const reopen = async (when) => { await page.clock.setFixedTime(when); await page.reload();
+    await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter'); await page.getByRole('button', { name: 'Lock now' }).waitFor(); };
+  await reopen(at(0, 12));
+  assert.equal(await page.evaluate(() => window.__pings.length), 0, 'no ping while switched off');
+  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await page.getByText("Pings only come while Void is open in Chrome.").waitFor();
+  await page.getByLabel('Let Void ping me').click();
+  await page.getByLabel('Days between pings').waitFor();
+  await reopen(at(0, 12));                                  // a time is picked, at least 3 days away
+  await page.waitForFunction(() => new Promise((res) => { const r = indexedDB.open('void'); r.onsuccess = () => { const q = r.result.transaction('records').objectStore('records').get('pingState:main'); q.onsuccess = () => { r.result.close(); res(!!q.result); }; }; }));
+  await reopen(at(10, 3));
+  assert.equal(await page.evaluate(() => window.__pings.length), 0, 'nothing at 3 am');
+  await reopen(at(10, 12));
+  await page.waitForFunction(() => window.__pings.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.__pings), ['I found something I wanna talk about.']);
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }

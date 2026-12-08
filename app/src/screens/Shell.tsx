@@ -12,6 +12,7 @@ import { WinsSection } from './Wins';
 import { HabitsSection } from './Habits';
 import { FeelingRow } from './ReachOut';
 import { isReady } from '../lib/providers';
+import { appOpened, pingTapped, pingTick, PING_TEXT } from '../lib/pings';
 
 type View = 'talk' | 'board' | 'chapters' | 'feel' | 'therapy' | 'settings';
 const NAV: [View, string][] = [['talk', 'Talk'], ['board', 'Board'], ['chapters', 'Chapters'], ['feel', 'Feel better'], ['therapy', 'Therapy'], ['settings', 'Settings']];
@@ -29,6 +30,22 @@ export function Shell(props: RealProps | DemoProps) {
   const demo = props.demo === true;
   const real = props.demo ? null : props;
   useEffect(() => { if (real) real.vault.get<People>('people', 'main').then((p) => setPeople(p ?? {})); }, [real?.vault]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Pings (F21): checked once a minute while Void is open. A notification can only be shown while the app is running (decision C52).
+  useEffect(() => {
+    if (!real) return;
+    const v = real.vault; let live = true;
+    void appOpened(v);
+    const tick = async () => {
+      if (!live || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const s = (await v.get<Settings>('settings', 'main')) ?? real.settings;
+      if ((await pingTick(v, s)) === 'fire') {
+        const n = new Notification('Void', { body: PING_TEXT, silent: true });
+        n.onclick = () => { window.focus(); setView('talk'); void pingTapped(v); n.close(); };
+      }
+    };
+    const id = window.setInterval(() => void tick(), 60_000); void tick();
+    return () => { live = false; window.clearInterval(id); };
+  }, [real?.vault]); // eslint-disable-line react-hooks/exhaustive-deps
   const needsBackup = !!real && real.settings.backupReminder && !hideBackup &&
     Date.now() - new Date(real.settings.lastBackupAt ?? real.profile.createdAt).getTime() > WEEK;
 

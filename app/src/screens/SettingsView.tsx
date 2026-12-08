@@ -7,6 +7,7 @@ import { backupFileName, deleteEverything, makeBackup, type Vault } from '../lib
 import { PROVIDERS, checkKey, isReady, maskKey, type ProviderId } from '../lib/providers';
 import { ProviderHelp } from './ProviderHelp';
 import { applyPrefs, readPref, writePref } from '../lib/prefs';
+import { pingSettings } from '../lib/pings';
 
 interface Props { vault: Vault; profile: Profile; settings: Settings; people: People; onPeople: (p: People) => void; onSettings: (s: Settings) => void; onWiped: () => void }
 
@@ -19,6 +20,7 @@ export function SettingsView({ vault, settings, people, onPeople, onSettings, on
       <UsageSection vault={vault} />
       <DetectionSection settings={settings} save={save} />
       <CheckInSection settings={settings} save={save} />
+      <PingSection settings={settings} save={save} />
       <PeopleSection vault={vault} people={people} onPeople={onPeople} />
       <LockSection settings={settings} save={save} />
       <BackupSection vault={vault} settings={settings} save={save} />
@@ -139,6 +141,33 @@ function DetectionSection({ settings, save }: { settings: Settings; save: (s: Se
     <label className="check"><input type="checkbox" checked={on} onChange={() => void save({ ...settings, detection: !on })} />
       <span>Notice when I'm overthinking or feeling low, so Void can offer something gentle</span></label>
     <p className="small muted">Void never tells you it noticed, and never puts a label on you. Turn this off and Void stops looking for it.</p>
+  </section>;
+}
+
+function PingSection({ settings, save }: { settings: Settings; save: (s: Settings) => Promise<void> }) {
+  const cfg = pingSettings(settings);
+  const [note, setNote] = useState('');
+  const set = (p: Partial<NonNullable<Settings['pings']>>) => save({ ...settings, pings: { ...settings.pings, ...p } });
+  const toggle = async (on: boolean) => {
+    if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission();
+    if (on && (typeof Notification === 'undefined' || Notification.permission !== 'granted')) { setNote('Chrome is blocking notifications for Void. Allow them in the site settings, then switch this on again.'); return; }
+    setNote(''); await set({ on });
+  };
+  return <section><h2>Pings</h2>
+    <label className="row small"><input type="checkbox" aria-label="Let Void ping me" checked={cfg.on} onChange={(e) => void toggle(e.target.checked)} />
+      <span>Now and then, tell me when Void has something it wants to talk about.</span></label>
+    <p className="small muted">Pings only come while Void is open in Chrome. Void has no server, so it can't reach you when the tab is closed.</p>
+    {note && <p className="small" role="status">{note}</p>}
+    {cfg.on && <>
+      <label className="row small"><span>Between</span>
+        <input type="number" aria-label="Earliest hour" min={0} max={22} value={cfg.startHour} style={{ width: '4em' }} onChange={(e) => void set({ startHour: Math.min(cfg.endHour - 1, Math.max(0, Math.round(Number(e.target.value)) || 10)) })} />
+        <span>and</span>
+        <input type="number" aria-label="Latest hour" min={1} max={24} value={cfg.endHour} style={{ width: '4em' }} onChange={(e) => void set({ endHour: Math.min(24, Math.max(cfg.startHour + 1, Math.round(Number(e.target.value)) || 21)) })} />
+        <span>o'clock</span></label>
+      <label className="row small"><span>No more than one every</span>
+        <input type="number" aria-label="Days between pings" min={1} max={30} value={cfg.gapDays} style={{ width: '4em' }} onChange={(e) => void set({ gapDays: Math.min(30, Math.max(1, Math.round(Number(e.target.value)) || 3)) })} />
+        <span>days. If you ignore one, the wait doubles. After 3 ignored in a row, pings stop until you open Void.</span></label>
+    </>}
   </section>;
 }
 
