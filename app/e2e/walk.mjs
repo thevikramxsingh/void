@@ -163,7 +163,7 @@ try {
   await page.getByRole('article', { name: 'Situation' }).getByText('My manager made a review go badly.').waitFor();
   await page.getByRole('article', { name: "What I'd like help with" }).getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Edit this line').fill('I want help speaking up in reviews.');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Write a new version' }).click();
   await page.getByText(/^Version 2, /).waitFor();
   await page.getByRole('article', { name: "What I'd like help with" }).getByText('I want help speaking up in reviews.').waitFor();
@@ -505,6 +505,32 @@ try {
   assert.match(hdl.suggestedFilename(), /^void-brief-v\d+\.pdf$/);
   await rcd.getByLabel('Search my records').fill('evening');
   await rcd.getByRole('region', { name: 'Search results' }).getByText('Dr Rao').waitFor();
+
+  // F25: the comparison is held back with too little data and says why, then compares what the user prefers with what their records show.
+  const pref = page.getByRole('article', { name: 'What your records show' });
+  await pref.getByText(/Not enough yet to compare\. Void needs at least 2 therapists in your book or 8 sessions logged, and you have 1 and 2\./).waitFor();
+  await book.getByRole('button', { name: 'Edit' }).click();
+  await book.getByLabel('Therapist details').getByLabel('Mode').selectOption('online');
+  await book.getByLabel('Therapist details').getByRole('button', { name: 'Save' }).click();
+  await book.getByRole('button', { name: 'Add a therapist' }).click();
+  const f2 = book.getByLabel('Therapist details');
+  await f2.getByLabel('Therapist name').fill('Dr Iyer'); await f2.getByLabel('Mode').selectOption('in person');
+  await f2.getByRole('button', { name: 'Save' }).click(); await f2.waitFor({ state: 'detached' });
+  await pref.getByText(/None of your sessions are linked to a therapist yet/).waitFor();
+  await page.getByLabel('In person or online').selectOption('online');
+  await page.getByRole('button', { name: 'Save what I look for' }).click();
+  await page.getByRole('region', { name: 'What I look for' }).getByRole('status').getByText('Saved.').waitFor();
+  const link = async (kind, when, who) => {
+    await sess.getByRole('button', { name: 'Add to my timeline' }).click();
+    const f = sess.getByLabel('Session details');
+    await f.getByLabel('What happened').selectOption({ label: kind }); await f.getByLabel('When', { exact: true }).fill(when);
+    await f.getByLabel('With which therapist').selectOption({ label: who });
+    await f.getByRole('button', { name: 'Save' }).click(); await f.waitFor({ state: 'detached' });
+  };
+  await link('Skipped', '2025-02-01', 'Dr Rao'); await link('Skipped', '2025-02-08', 'Dr Rao');
+  await link('Attended', '2025-02-15', 'Dr Iyer'); await link('Attended', '2025-02-22', 'Dr Iyer');
+  await pref.getByText('You prefer online, but you attended in person sessions more regularly (2 of 2, against 0 of 2 online).').waitFor();
+  await pref.getByText('With Dr Iyer you went to 2 of 2 sessions (in person).').waitFor();
 
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');

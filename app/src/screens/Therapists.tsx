@@ -5,6 +5,8 @@ import { listCards, type Card } from '../lib/cards';
 import { listThreads, type Thread } from '../lib/threads';
 import { briefEvents, listBriefs, type Brief } from '../lib/brief';
 import { briefPdf, logShare, pdfName } from '../lib/share';
+import { listSessions, type SessionEntry } from '../lib/sessions';
+import { byWhatWorked } from '../lib/preferences';
 import { answerNudge, listTherapists, lowSpell, removeTherapist, requestText, routeFor, saveTherapist, therapistEvents, therapistNudge, type Mode, type NudgeTrigger, type Therapist, type TherapistNudge, type TStatus } from '../lib/therapists';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -56,10 +58,12 @@ export function TherapistPrompt({ vault, trigger, cause }: { vault: Vault; trigg
   const [note, setNote] = useState('');
   const book = useBook(vault);
   const data = useShareData(vault);
+  const [sess, setSess] = useState<SessionEntry[]>([]);
+  useEffect(() => { let live = true; void listSessions(vault).then((l) => { if (live) setSess(l); }); return () => { live = false; }; }, [vault]);
   useEffect(() => { let live = true; void therapistNudge(vault, { trigger, key: cause }).then((r) => { if (live && r.kind === 'show') setEv(r.event); }); return () => { live = false; }; }, [vault, trigger, cause]);
   if (!ev || state === 'overthink') return state === 'overthink' ? <p className="small muted" role="status">Okay. Void won't bring it up again for a week.</p> : null;
   if (state === 'done') return <section className="tray stack" aria-label="Just talk to your therapist"><div role="status">{note}</div></section>;
-  const candidates = book.filter((t) => t.status !== 'past');
+  const candidates = byWhatWorked(book, sess);
   const who = candidates.find((t) => t.id === pick) ?? candidates[0];
   if (!who) return <section className="tray stack" aria-label="Just talk to your therapist">
     <div>Just talk to your therapist? You haven't added one yet. Add one under Therapy, Therapists, and this becomes one click.</div>

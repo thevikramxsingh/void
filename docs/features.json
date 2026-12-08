@@ -271,7 +271,10 @@
       "milestone": "M8",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/preferences.test.ts",
+        "match": "is hidden until there are 2 therapists or 8 sessions, and says why"
+      }
     }
   ]
 }
