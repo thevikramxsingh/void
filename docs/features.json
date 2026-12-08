@@ -205,7 +205,10 @@
       "milestone": "M6",
       "passes": false,
       "proven": false,
-      "test": null
+      "test": {
+        "file": "app/src/lib/habits.test.ts",
+        "match": "today is logged with one click each: workout yes or no, meals 0 to 3, water glasses with a plus button"
+      }
     },
     {
       "id": "F20",

@@ -318,6 +318,26 @@ try {
   await winProp.getByRole('button', { name: 'Keep' }).click();
   await page.getByText(/\d+\/\d+\/\d+: Gave the presentation even though I was scared/).waitFor();
 
+  // F19: today is logged in a few clicks, well under 10 seconds, with no AI call; the week shows it with no streak or miss marks.
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  const chatBeforeHabits = chatCalls();
+  const t0 = Date.now();
+  await page.getByRole('group', { name: 'Workout' }).getByRole('button', { name: 'Yes' }).click();
+  await page.getByRole('button', { name: '2 meals' }).click();
+  await page.getByRole('button', { name: 'One more glass' }).click();
+  await page.getByRole('button', { name: 'One more glass' }).click();
+  await page.getByText('2 glasses').waitFor();
+  const took = Date.now() - t0;
+  assert.ok(took < 10000, `today can be logged in under 10 seconds (took ${took} ms)`);
+  const week = page.getByRole('table', { name: 'This week' });
+  await week.getByRole('row', { name: /Meals/ }).getByText('2', { exact: true }).waitFor();
+  assert.equal(await week.getByText(/streak|missed/i).count(), 0, 'no streaks or misses');
+  assert.equal(chatCalls(), chatBeforeHabits, 'habits make no AI call');
+  await page.reload();
+  await page.getByLabel('Passphrase').fill('correct horse battery'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Feel better', exact: true }).first().click();
+  await page.getByText('2 glasses').waitFor();                      // habits survive lock and reload
+
   assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }

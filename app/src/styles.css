@@ -129,3 +129,6 @@ mark { background: none; color: inherit; text-decoration: underline dotted var(-
 .snode text { fill: var(--text); font-size: 12px; pointer-events: none; }
 .snode { cursor: pointer; } .snode.sel rect, .snode:focus rect { stroke: var(--focus); stroke-width: 2; } .snode:focus { outline: none; }
 .reading { max-width: 38em; line-height: 1.7; } .reading h2, .reading h3 { font-weight: 500; }
+.habit-name { min-width: 5.5em; color: var(--muted); }
+.habit-row button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.week { border-collapse: collapse; } .week th, .week td { padding: 4px 10px; text-align: center; font-weight: 400; } .week th[scope="row"] { text-align: left; color: var(--muted); }

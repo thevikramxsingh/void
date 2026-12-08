@@ -2,6 +2,8 @@
 
 Newest first. One line per working session: what changed, what's next.
 
+- 2026-12-08: **F19 Habit tracker built; stays false only for the M3 order guard** (no AI; its test shows the Done-when line). Feel better opens with Today: workout Yes/No, meals 0 to 3, water with a + button, each one click; below it a 7-day table with dots for anything not logged and no streaks. Decision C49. Tests: 4 in `habits.test.ts` and a browser step that logs a day in a few clicks, timed under 10 s, with no AI call, and checks it survives reload. **M6 is now fully built** (F16 to F19). Not done: a box for the workout note. Next: M7 (reaching out) once Vikram says go; M3 is still open (F5, F8 to F10 need a real-model check) and holds every `passes` flip.
+
 - 2026-12-08: **F18 Wins flash built; stays false only for the M3 order guard** (no AI to judge in the Done-when). Feel better has Wins: add your own, or confirm ones Void spotted in chat (shown with your own quote; nothing is a win until Keep). When overthinking is noticed in Talk, one past win shows on a calm card ('Remember 3 Oct: Called Mom.'), never repeating within 7 days unless there are fewer than 3, and reopening Talk shows the same one. Decision C48. Tests: 6 in `wins.test.ts` and a browser step. Next: F19 Habit tracker.
 - LEARNED: my own F15 browser step read the number of faded cards right after choosing a chapter, before the screen had updated, so it passed or failed by luck (it failed once in this run). Root cause: counting immediately after an action instead of waiting for the screen to reach the state. Changed: the step now waits for the count, and checks the 2 then 0 order so the 0 means something.
 
