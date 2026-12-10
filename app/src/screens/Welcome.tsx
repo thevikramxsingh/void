@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { PROVIDERS, checkKey, type ProviderId } from '../lib/providers';
+import { OllamaModel } from './OllamaModel';
 import { ProviderHelp } from './ProviderHelp';
 import { passphraseStrength } from '../lib/passphrase';
 import { BadBackupFile, WrongPassphrase, parseBackup, restoreBackup, createVault, type Vault } from '../lib/store';
@@ -95,9 +96,10 @@ export function Welcome({ onDone, onDemo, startAt = 'intro' }: { onDone: (v: Vau
         <h1>Connect your AI.</h1>
         <p>Void needs an AI to talk with. Pick one. You can change it later in Settings.</p>
         <div className="stack">{(Object.values(PROVIDERS)).map((p) =>
-          <button key={p.id} className="choice" aria-pressed={provider === p.id} onClick={() => { setProvider(p.id); setKeyOk(false); setKeyMsg(''); }}>
+          <button key={p.id} className="choice" aria-pressed={provider === p.id} onClick={() => { setProvider(p.id); setApiKey(''); setKeyOk(false); setKeyMsg(''); }}>
             {p.name}<div className="small muted">{p.blurb}</div></button>)}</div>
         <ProviderHelp provider={provider} />
+        {provider === 'ollama' && <OllamaModel value={apiKey} onChange={(m) => { setApiKey(m); setKeyOk(false); setKeyMsg(''); }} />}
         {PROVIDERS[provider].needsKey && <input type="password" aria-label="Your key" placeholder="Paste your key" value={apiKey} onChange={(e) => { setApiKey(e.target.value); setKeyOk(false); setKeyMsg(''); }} autoComplete="off" spellCheck={false} />}
         <div className={`small ${keyOk ? 'ok' : 'err'}`} aria-live="polite">{keyMsg}</div>
         {keyOk
