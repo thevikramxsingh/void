@@ -532,6 +532,7 @@ try {
   await pref.getByText('You prefer online, but you attended in person sessions more regularly (2 of 2, against 0 of 2 online).').waitFor();
   await pref.getByText('With Dr Iyer you went to 2 of 2 sessions (in person).').waitFor();
 
-  assert.deepEqual([...hosts], ['generativelanguage.googleapis.com'], 'only the AI provider is contacted');
+  // The AI provider, plus the user's own Ollama on their computer, which the setup screen asks for its list of installed models (no user text is sent).
+  assert.deepEqual([...hosts].sort(), ['generativelanguage.googleapis.com', 'localhost:11434'], 'only AI providers are contacted');
   console.log('e2e: ok');
 } finally { await browser.close(); stop(); }

@@ -2,6 +2,8 @@
 
 Newest first. One line per working session: what changed, what's next.
 
+- 2026-12-10: **Fix: Ollama now works with any model you have installed.** Setup and Settings list your installed models and let you pick; gemma3:4b is only the default. Decision C59.
+LEARNED: A default became a requirement. 'Recommended model' was coded as 'the only allowed model', which locked out the first real user of the Ollama option. Defaults should be offered, not enforced.
 - 2026-12-10: **Deploy set up (GitHub Pages).** A workflow publishes the built app from main. One switch is left for the owner: Settings, Pages, Source: GitHub Actions. Decision C58.
 - 2026-12-10: **Fix: the Ollama and Claude options were blocked by the page's security policy.** Found while preparing the deploy. Decision C57 and a test that checks every provider host against the policy.
 LEARNED: Tests that never apply the browser's security policy cannot catch a missing host. When a provider is added, its host must be added to the policy too; `csp.test.ts` now enforces it. The first real-browser use of Ollama would have failed silently.

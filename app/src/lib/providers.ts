@@ -43,20 +43,31 @@ export function maskKey(key: string): string {
   return `${key.slice(0, 4)}…${key.slice(-3)}`;
 }
 
+/** The chat models installed in the user's own Ollama (embedding models are left out). */
+export async function listOllamaModels(fetchImpl: typeof fetch = fetch): Promise<{ ok: true; models: string[] } | { ok: false; message: string }> {
+  try {
+    const res = await fetchImpl(`${OLLAMA_URL}/api/tags`);
+    if (!res.ok) return { ok: false, message: `Ollama answered with a problem (code ${res.status}).` };
+    const models = ((await res.json())?.models ?? []).map((m: any) => String(m?.name ?? '')).filter((n: string) => n && !/embed/i.test(n));
+    return { ok: true, models };
+  } catch {
+    return { ok: false, message: "Can't reach Ollama. Open the Ollama app, and if it is open, allow Void to talk to it (the steps are on this screen)." };
+  }
+}
+/** The user's choice if it is installed, else Void's default if installed, else the first installed model, else nothing. */
+export function pickOllamaModel(models: string[], wanted = ''): string {
+  return models.includes(wanted) ? wanted : models.includes(MODELS.ollama.chat) ? MODELS.ollama.chat : (models[0] ?? '');
+}
+
 export async function checkKey(provider: ProviderId, rawKey: string, fetchImpl: typeof fetch = fetch): Promise<KeyCheck> {
   const key = rawKey.trim();
   if (provider === 'ollama') {
-    try {
-      const res = await fetchImpl(`${OLLAMA_URL}/api/tags`);
-      if (!res.ok) return { ok: false, message: `Ollama answered with a problem (code ${res.status}).` };
-      const have = ((await res.json())?.models ?? []).map((m: any) => String(m?.name ?? ''));
-      if (!have.some((n: string) => n === MODELS.ollama.chat || n.startsWith(MODELS.ollama.chat.split(':')[0] + ':' + MODELS.ollama.chat.split(':')[1]))) {
-        return { ok: false, message: `Ollama is running, but the model isn't downloaded yet. In Terminal, type: ollama pull ${MODELS.ollama.chat}` };
-      }
-      return { ok: true };
-    } catch {
-      return { ok: false, message: "Can't reach Ollama. Open the Ollama app, and if it is open, allow Void to talk to it (the steps are on this screen)." };
-    }
+    // For Ollama the saved "key" is the chosen model name (empty means the default). There is no secret.
+    const l = await listOllamaModels(fetchImpl);
+    if (!l.ok) return l;
+    if (!l.models.length) return { ok: false, message: `Ollama is running, but no model is installed yet. In Terminal, type: ollama pull ${MODELS.ollama.chat}` };
+    if (key && !l.models.includes(key)) return { ok: false, message: `The model ${key} isn't installed in Ollama. Pick one from the list.` };
+    return { ok: true };
   }
   if (!key) return { ok: false, message: 'Paste your key in the box first.' };
   if (/\s/.test(key)) return { ok: false, message: "This key has a space in it. Check you copied just the key." };
@@ -116,7 +127,7 @@ export async function completeJson(provider: ProviderId, apiKey: string, system:
   const key = apiKey.trim();
   if (provider === 'ollama') {
     const data = await post(provider, `${OLLAMA_URL}/api/chat`, {},
-      { model: MODELS.ollama.chat, stream: false, format: 'json', options: { temperature: 0.7 },
+      { model: key || MODELS.ollama.chat, stream: false, format: 'json', options: { temperature: 0.7 },
         messages: [{ role: 'system', content: system }, ...turns.map((t) => ({ role: t.role, content: t.text }))] }, f);
     const text = data?.message?.content;
     if (!text) throw new ProviderError('Ollama sent an empty answer. Try again.');

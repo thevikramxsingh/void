@@ -4,8 +4,9 @@ import type { People, Person, Profile, Settings } from '../lib/types';
 import { DEFAULT_SAFE_MESSAGE, DEFAULT_THERAPIST_MESSAGE } from '../lib/people';
 import { usageThisMonth } from '../lib/usage';
 import { backupFileName, deleteEverything, makeBackup, type Vault } from '../lib/store';
-import { PROVIDERS, checkKey, isReady, maskKey, type ProviderId } from '../lib/providers';
+import { MODELS, PROVIDERS, checkKey, isReady, maskKey, type ProviderId } from '../lib/providers';
 import { ProviderHelp } from './ProviderHelp';
+import { OllamaModel } from './OllamaModel';
 import { applyPrefs, readPref, writePref } from '../lib/prefs';
 import { pingSettings } from '../lib/pings';
 
@@ -37,16 +38,17 @@ function KeySection({ settings, save }: { settings: Settings; save: (s: Settings
   const [key, setKey] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [good, setGood] = useState(false);
   async function check() {
     setBusy(true); setMsg(''); const r = await checkKey(provider, key); setBusy(false);
-    if (r.ok) { await save({ ...settings, provider, apiKey: PROVIDERS[provider].needsKey ? key.trim() : '' }); setGood(true); setMsg(PROVIDERS[provider].needsKey ? 'Your key works and is saved.' : 'Ollama is ready and saved.'); setEditing(false); setKey(''); }
+    if (r.ok) { await save({ ...settings, provider, apiKey: key.trim() }); setGood(true); setMsg(PROVIDERS[provider].needsKey ? 'Your key works and is saved.' : 'Ollama is ready and saved.'); setEditing(false); setKey(''); }
     else { setGood(false); setMsg(r.message); }
   }
   return <section><h2>Your AI</h2>
-    {!editing ? <div className="row spread"><span>{PROVIDERS[settings.provider].name}{PROVIDERS[settings.provider].needsKey && <>: <code>{maskKey(settings.apiKey)}</code></>}</span><button onClick={() => { setEditing(true); setMsg(''); }}>Change</button></div>
+    {!editing ? <div className="row spread"><span>{PROVIDERS[settings.provider].name}{PROVIDERS[settings.provider].needsKey ? <>: <code>{maskKey(settings.apiKey)}</code></> : settings.provider === 'ollama' && <>: <code>{settings.apiKey || MODELS.ollama.chat}</code></>}</span><button onClick={() => { setEditing(true); setMsg(''); }}>Change</button></div>
       : <div className="stack">
-        <select aria-label="Provider" value={provider} onChange={(e) => setProvider(e.target.value as ProviderId)}>
+        <select aria-label="Provider" value={provider} onChange={(e) => { setProvider(e.target.value as ProviderId); setKey(''); }}>
           {Object.values(PROVIDERS).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <div className="small muted">{PROVIDERS[provider].blurb}</div>
         <ProviderHelp provider={provider} />
+        {provider === 'ollama' && <OllamaModel value={key} onChange={setKey} />}
         {PROVIDERS[provider].needsKey && <input type="password" aria-label="Your key" placeholder="Paste your key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} />}
         <div className="row"><button className="primary" disabled={(PROVIDERS[provider].needsKey && !key.trim()) || busy} onClick={check}>{busy ? 'Checking…' : 'Check and save'}</button>
           {isReady(settings.provider, settings.apiKey) && <button className="link" onClick={() => { setEditing(false); setMsg(''); }}>Cancel</button>}</div>
