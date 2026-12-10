@@ -2,6 +2,7 @@
 
 Newest first. One line per working session: what changed, what's next.
 
+- 2026-12-10: **Deploy set up (GitHub Pages).** A workflow publishes the built app from main. One switch is left for the owner: Settings, Pages, Source: GitHub Actions. Decision C58.
 - 2026-12-10: **Fix: the Ollama and Claude options were blocked by the page's security policy.** Found while preparing the deploy. Decision C57 and a test that checks every provider host against the policy.
 LEARNED: Tests that never apply the browser's security policy cannot catch a missing host. When a provider is added, its host must be added to the policy too; `csp.test.ts` now enforces it. The first real-browser use of Ollama would have failed silently.
 - 2026-12-08: **F25 Preferences vs what works built; stays false** (M3 order guard; no AI). Therapy has 'What I look for' (traits, gender, in person or online, language, budget) and 'What your records show'. Sessions can be linked to a therapist. With under 2 therapists and under 8 sessions it says why it is not shown; otherwise it lists attendance per therapist and, in the story's words, 'You prefer online, but you attended in person sessions more regularly (5 of 5, against 2 of 5 online)'. The therapist prompt now lists the most regularly attended first. Decision C56. Tests: 6 in `preferences.test.ts` and a browser step. **M8 is done.** Next: see what is left after M8 in the PRD.
