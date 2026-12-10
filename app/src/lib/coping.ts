@@ -105,11 +105,14 @@ export async function suggestStep(vault: Vault, now = new Date()): Promise<Sugge
 }
 
 /** Show the calm card in Talk by itself? Only when detection is on, the newest message is the user's, noticed as overthinking,
- *  not a heavy moment (heavy takes over, no suggestions), and not already put away by the user. */
-export function spiralNoticed(msgs: { id: string; role: string; flags?: { overthinking?: boolean; heavy?: boolean } }[], detection: boolean | undefined, hushed: string | null): boolean {
+ *  not a heavy moment (heavy takes over, no suggestions), and not already put away by the user. The card comes up once per
+ *  topic: `shownFor` is the message that brought it up, and a later message in the same topic does not bring it up again
+ *  (a model that flags many messages would otherwise repeat the same suggestion in every reply). The user's own tap still works. */
+export function spiralNoticed(msgs: { id: string; role: string; flags?: { overthinking?: boolean; heavy?: boolean } }[], detection: boolean | undefined, hushed: string | null, shownFor: string | null = null): boolean {
   if (detection === false) return false;
   const last = [...msgs].reverse().find((m) => m.role === 'user');
   if (!last || last.flags?.heavy || !last.flags?.overthinking || hushed === last.id) return false;
+  if (shownFor !== null && shownFor !== last.id) return false;
   // Only while it is the latest thing said: if the user wrote again, that newer message decides.
   return msgs[msgs.length - 1] === last || msgs[msgs.length - 2] === last;
 }

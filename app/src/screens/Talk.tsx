@@ -46,7 +46,10 @@ export function Talk({ vault, settings, profile, people, goSettings, onSettings,
   const [badMoment, setBadMoment] = useState(false);
   const [hushed, setHushed] = useState<string | null>(null);
   const lastUser = [...(msgs ?? [])].reverse().find((m) => m.role === 'user');
-  const spiral = spiralNoticed(msgs ?? [], settings.detection, hushed);
+  const [calmFor, setCalmFor] = useState<{ topic: string; id: string } | null>(null);
+  const spiral = spiralNoticed(msgs ?? [], settings.detection, hushed, calmFor && calmFor.topic === topic ? calmFor.id : null);
+  // The first time it comes up in this topic, remember which message brought it, so later messages don't repeat it.
+  useEffect(() => { if (spiral && lastUser && (!calmFor || calmFor.topic !== topic)) setCalmFor({ topic, id: lastUser.id }); }, [spiral, lastUser?.id, topic]); // eslint-disable-line react-hooks/exhaustive-deps
   // F20: the 8-minute nudge, when low mood is noticed in the newest message or the user taps I'm low.
   const [lowTap, setLowTap] = useState<string | null>(null);
   const [lowHushed, setLowHushed] = useState<string | null>(null);

@@ -66,5 +66,10 @@ describe('"This helped last time" (F17)', () => {
     expect(spiralNoticed(spiral, true, 'a')).toBe(false);
     expect(spiralNoticed([...spiral, u('c'), v('d')], true, null)).toBe(false);
     expect(spiralNoticed([u('a')], true, null)).toBe(false);
+    // once per topic: after the card came up for 'a', a later flagged message does not bring it up again, but 'a' itself keeps it
+    const later = [u('a', { overthinking: true }), v('b'), u('c', { overthinking: true }), v('d')];
+    expect(spiralNoticed(later, true, null, null)).toBe(true);
+    expect(spiralNoticed(later, true, null, 'a')).toBe(false);
+    expect(spiralNoticed(spiral, true, null, 'a')).toBe(true);
   });
 });
