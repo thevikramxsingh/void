@@ -54,6 +54,10 @@ export async function listOllamaModels(fetchImpl: typeof fetch = fetch): Promise
     return { ok: false, message: "Can't reach Ollama. Open the Ollama app, and if it is open, allow Void to talk to it (the steps are on this screen)." };
   }
 }
+/** Which setup help to show: Ollama answered with models (nothing to do), answered with none (pull one), or did not answer (install it, allow Void). */
+export function ollamaSetupState(l: Awaited<ReturnType<typeof listOllamaModels>>): 'connected' | 'no-model' | 'unreachable' {
+  return !l.ok ? 'unreachable' : l.models.length ? 'connected' : 'no-model';
+}
 /** The user's choice if it is installed, else Void's default if installed, else the first installed model, else nothing. */
 export function pickOllamaModel(models: string[], wanted = ''): string {
   return models.includes(wanted) ? wanted : models.includes(MODELS.ollama.chat) ? MODELS.ollama.chat : (models[0] ?? '');

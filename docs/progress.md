@@ -2,6 +2,7 @@
 
 Newest first. One line per working session: what changed, what's next.
 
+- 2026-12-10: **Ollama setup help only shows what is still needed.** If your Ollama already answers with models, the screen says so and hides the install, download and allow steps (they were wrong for someone who already has Ollama). Part of decision C59.
 - 2026-12-10: **Fix: Ollama now works with any model you have installed.** Setup and Settings list your installed models and let you pick; gemma3:4b is only the default. Decision C59.
 LEARNED: A default became a requirement. 'Recommended model' was coded as 'the only allowed model', which locked out the first real user of the Ollama option. Defaults should be offered, not enforced.
 - 2026-12-10: **Deploy set up (GitHub Pages).** A workflow publishes the built app from main. One switch is left for the owner: Settings, Pages, Source: GitHub Actions. Decision C58.

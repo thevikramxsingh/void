@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkKey, completeJson, embedTexts, isReady, listOllamaModels, MODELS, pickOllamaModel, PROVIDERS, ProviderError } from './providers';
+import { checkKey, completeJson, embedTexts, isReady, listOllamaModels, MODELS, ollamaSetupState, pickOllamaModel, PROVIDERS, ProviderError } from './providers';
 
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status });
 
@@ -66,5 +66,10 @@ describe('Ollama and Claude providers', () => {
     expect(JSON.parse((f.mock.calls[0] as any)[1].body).model).toBe('qwen2:7b');
     f.mockClear(); await completeJson('ollama', '', 'sys', [{ role: 'user', text: 'hi' }], f as any);
     expect(JSON.parse((f.mock.calls[0] as any)[1].body).model).toBe(MODELS.ollama.chat);               // nothing chosen: the default
+  });
+  it('Ollama setup help depends on what Ollama says: connected, no model yet, or not reachable', () => {
+    expect(ollamaSetupState({ ok: true, models: ['qwen2:7b'] })).toBe('connected');
+    expect(ollamaSetupState({ ok: true, models: [] })).toBe('no-model');
+    expect(ollamaSetupState({ ok: false, message: 'x' })).toBe('unreachable');
   });
 });
